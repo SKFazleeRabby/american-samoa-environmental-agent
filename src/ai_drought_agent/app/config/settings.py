@@ -15,6 +15,7 @@ class Settings(BaseSettings):
     router_effort: str = "low"
     normalizer_effort: str = "low"
     planner_effort: str = "medium"
+    explore_effort:str = "medium"
     analytics_effort: str = "medium"
     answer_effort: str = "medium"
     judge_effort: str = "medium"

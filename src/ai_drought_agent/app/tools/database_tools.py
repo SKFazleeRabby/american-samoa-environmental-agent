@@ -12,6 +12,8 @@ observations = ObservationRepository()
 
 @tool
 def list_stations() -> list[dict]:
+    """List active environmental monitoring stations available in the database."""
+
     rows = stations.get_active()
     
     return [{
@@ -21,6 +23,9 @@ def list_stations() -> list[dict]:
 
 @tool
 def list_variables() -> list[dict]:
+    """List environmental variables currently available in the database. Never assume a
+variable exists before checking this tool when availability is uncertain."""
+
     rows = variables.get_all()
     
     return [{
@@ -30,6 +35,8 @@ def list_variables() -> list[dict]:
 
 @tool
 def get_observations(station_code: str, variable_code: str, start: str, end: str) -> list[dict]:
+    """Retrieve observations for one station and variable over an ISO date-time range."""
+    
     return observations.get_series(
         station_code, variable_code,
         datetime.fromisoformat(start), datetime.fromisoformat(end)
