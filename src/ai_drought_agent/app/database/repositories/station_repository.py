@@ -4,13 +4,23 @@ from ai_drought_agent.app.database.models import Station
 
 
 class StationRepository:
-    def get_all(self) -> list[Station]:
+    def get_all(self, category: str = "weather", status: str = "active") -> list[Station]:
+        if category not in ["weather", "stream", "all"]:
+            raise ValueError("Invalid filter parameters. Category must be 'weather', 'stream', or 'all'.")
+
+        if status not in ["active", "inactive", "all"]:
+            raise ValueError("Invalid filter parameters. Status must be 'weather', 'stream', or 'all'.")
+
+        stmnt = select(Station)
+
+        if category != "all":
+            stmnt = stmnt.where(Station.category==category)
+
+        if status != "all":
+            stmnt = stmnt.where(Station.status==status)
+
         with database.session() as session:
-            return list(
-                session.scalars(
-                    select(Station).order_by(Station.name)
-                ).all()
-            )
+            return list(session.scalars(stmnt.order_by(Station.name)).all())
 
     def get_by_code(self, code:str) -> Station | None:
         with database.session() as session:

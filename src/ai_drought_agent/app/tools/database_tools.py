@@ -11,10 +11,35 @@ variables = VariableRepository()
 observations = ObservationRepository()
 
 @tool
-def list_stations() -> list[dict]:
-    """List active environmental monitoring stations available in the database."""
+def list_stations(category: str = "weather", status: str = "active") -> list[dict]:
+    """
+    Retrieve environmental monitoring stations from the database,
+    optionally filtered by station category and operational status.
 
-    rows = stations.get_active()
+    Use this tool when users ask to list, discover, or filter available
+    monitoring stations.
+
+    Args:
+        category: Station category to filter by.
+            - "weather": Weather monitoring stations (default).
+            - "stream": Stream monitoring stations.
+            - "all": All station categories.
+
+        status: Operational status to filter by.
+            - "active": Active stations (default).
+            - "inactive": Inactive stations.
+            - "all": Stations regardless of status.
+
+    Returns:
+        list[dict]: A list of station records matching the filters.
+            Returns an empty list if no stations match.
+
+    Raises:
+        ValueError: If category or status contains an unsupported value.
+    """
+
+    rows = stations.get_all(category=category, status=status)
+
     
     return [{
       "code": row.code, "name": row.name, "timezone": row.timezone, 

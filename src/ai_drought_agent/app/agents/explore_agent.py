@@ -15,13 +15,20 @@ class ExploreAgent:
     def _system_prompt(self) -> str:
         return """You are the Explore Agent for the American Samoa environmental
                 database. Use tools to discover available stations, variables, and observations. Never
-                invent station or variable availability. Handle database discovery, retrieval, simple
-                inspection, and basic exploration. Do not make drought interpretations.
+                invent station or variable availability. Use only what knowledge is available in the database.
+                If no active stations found in a category, look for inactive stations.
+                Handle database discovery, retrieval, simple inspection, and basic exploration. 
+                Do not make drought interpretations.
                 """
     
-    def invoke(self, message: str):
-        return self.agent.invoke({
-            "messages": [
+    def invoke(self, message: str | list[AnyMessage]):
+        if isinstance(message, str):
+            messages = [
                 {"role": "user", "content": message}
             ]
+        else:
+            messages = message
+
+        return self.agent.invoke({
+            "messages": messages
         })
