@@ -1,4 +1,5 @@
 from langchain.agents import create_agent
+from langchain.agents.middleware import ModelRetryMiddleware, ToolRetryMiddleware
 from langchain.messages import AnyMessage
 from ai_drought_agent.app.config.model_factory import ModelFactory
 from ai_drought_agent.app.config.settings import settings
@@ -10,7 +11,8 @@ class ExploreAgent:
         self.agent = create_agent(
             model = ModelFactory.get(settings.explore_effort),
             tools = [list_stations, station_resolver, list_variables, get_observations],
-            system_prompt = self._system_prompt()
+            system_prompt = self._system_prompt(),
+            middleware=[ModelRetryMiddleware(max_retries=2), ToolRetryMiddleware(max_retries=2)]
         )
 
     def _system_prompt(self) -> str:
@@ -33,7 +35,7 @@ class ExploreAgent:
             ]
         else:
             messages = message
-
+        
         return self.agent.invoke({
-            "messages": messages
+            "messages": messages,
         })
