@@ -1,4 +1,5 @@
 from langgraph.graph import END, START, StateGraph
+from langgraph.checkpoint.memory import MemorySaver
 
 from ai_drought_agent.app.graph.nodes import conversation_node, explore_node, route_node
 from ai_drought_agent.app.graph.state import AppState
@@ -19,4 +20,5 @@ builder.add_conditional_edges("router", choose_route, {
 builder.add_edge("explore", END)
 builder.add_edge("conversation", END)
 
-graph = builder.compile()
+checkpointer = MemorySaver()
+graph = builder.compile(checkpointer=checkpointer)

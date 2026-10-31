@@ -47,6 +47,37 @@ def list_stations(category: str = "weather", status: str = "active") -> list[dic
     } for row in rows]
 
 @tool
+def station_resolver(station_code: str) -> str:
+    """
+    Resolve an alternate station identifier to its canonical database code.
+
+    Use this tool when a user mentions a station code or alias.
+
+    Args:
+        station_code: Station identifier provided by the user.
+
+    Returns:
+        Canonical station code if an alias exists; otherwise,
+        returns the original identifier normalized to lowercase.
+    """
+    
+    STATION_ALIASES = {
+        "toap6": "Toa Ridge Wrcc",
+        "sfgp6": "Siufaga Wrcc",
+        "airport": "Airport5101",
+        "pago pago": "Airport5101",
+        "nstu": "Airport5101",
+        "aasu": "Aasu Uh",
+        "aunuu": "Aunuu Uh",
+        "afono": "Afono Uh",
+        "poloa": "Poloa Uh",
+        "vaipito": "Vaipito Uh"
+    }
+
+    code = station_code.strip().lower()
+    return STATION_ALIASES.get(code, code)
+
+@tool
 def list_variables() -> list[dict]:
     """List environmental variables currently available in the database. Never assume a
 variable exists before checking this tool when availability is uncertain."""
