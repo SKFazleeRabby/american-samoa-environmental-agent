@@ -7,12 +7,36 @@ from ai_drought_agent.app.database.repositories.station_repository import Statio
 from ai_drought_agent.app.database.repositories.variable_repository import VariableRepository
 from ai_drought_agent.app.database.repositories.observation_repository import ObservationRepository
 
+from ai_drought_agent.app.services.drought_service import DroughtService
+
 
 mcp = FastMCP("American Samoa Environmental Data")
 
 stations = StationRepository()
 variables = VariableRepository()
 observations = ObservationRepository()
+drought = DroughtService()
+
+
+@mcp.tool
+def calculate_percent_of_normal(observed: float, normal: float) -> float | None:
+    """Calculate observed rainfall as a percentage of an established baseline."""
+    return drought.percent_of_normal(observed, normal)
+
+
+@mcp.tool
+def calculate_percentile(historical_values: list[float], current_value: float) -> float:
+    """Rank a current observation against comparable historical values, including ties."""
+    if not historical_values:
+        raise ValueError("historical_values cannot be empty")
+    return drought.percentile(historical_values, current_value)
+
+
+@mcp.tool
+def calculate_longest_dry_run(daily_precip_mm: list[float], threshold_mm: float = 1.0) -> int:
+    """Find the longest run strictly below the threshold in a complete daily series."""
+    return drought.longest_dry_run(daily_precip_mm, threshold_mm)
+
 
 @mcp.tool
 def list_stations(category: str = "weather", status: str = "active") -> list[dict]:

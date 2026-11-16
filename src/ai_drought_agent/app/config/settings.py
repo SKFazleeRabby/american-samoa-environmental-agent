@@ -20,6 +20,7 @@ class Settings(BaseSettings):
     answer_effort: str = "medium"
     judge_effort: str = "medium"
     research_effort: str = "high"
+    brave_search_api_key: SecretStr = SecretStr("")
     database_url: str
     max_agent_steps: int = 15
     max_retries: int = 2
