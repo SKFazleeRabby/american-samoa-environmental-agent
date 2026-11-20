@@ -1,0 +1,51 @@
+from collections.abc import Iterator
+from typing import TypedDict
+
+from langchain.agents.middleware import AgentMiddleware
+from langgraph.config import get_stream_writer
+
+
+class ActivityEvent(TypedDict):
+    activity: str
+    node: str
+    namespace: tuple[str, ...]
+
+
+def activity(name: str) -> None:
+    get_stream_writer()({"activity": name})
+
+
+class ToolActivityMiddleware(AgentMiddleware):
+    """Emit registered tool names without arguments, responses, or model messages."""
+
+    def wrap_tool_call(self, request, handler):
+        if request.tool is not None:
+            request.runtime.stream_writer({"activity": "tool", "tool": request.tool.name})
+        return handler(request)
+
+    async def awrap_tool_call(self, request, handler):
+        if request.tool is not None:
+            request.runtime.stream_writer({"activity": "tool", "tool": request.tool.name})
+        return await handler(request)
+
+
+def stream_graph_activity(graph, inputs: dict, config: dict) -> Iterator[ActivityEvent]:
+    """Expose a sanitized activity trace from the outer graph and its subgraphs."""
+    for namespace, mode, payload in graph.stream(
+        inputs, config=config, stream_mode=["custom", "updates"], subgraphs=True,
+    ):
+        node_path = tuple(part.partition(":")[0] for part in namespace)
+        if mode == "custom" and isinstance(payload, dict):
+            name = payload.get("activity")
+            if name in ("tool", "skill"):
+                tool = payload.get(name)
+                if isinstance(tool, str) and tool.replace("-", "_").isidentifier():
+                    yield {"activity": name, "node": tool, "namespace": node_path}
+            elif isinstance(name, str) and name in {
+                "understand", "explore", "analyze", "research", "visualize", "validate", "answer", "conversation",
+            }:
+                yield {"activity": name, "node": "", "namespace": node_path}
+        elif mode == "updates" and isinstance(payload, dict):
+            for node in payload:
+                if not node.startswith("__"):
+                    yield {"activity": "complete", "node": node, "namespace": node_path}

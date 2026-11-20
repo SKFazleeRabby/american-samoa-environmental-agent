@@ -63,7 +63,7 @@ class AnalysisService:
         )
 
         daily["observed_at"] = daily["observed_at"].dt.strftime("%Y-%m-%dT%H:%M:%S")
-        daily["value"] = daily["value"].apply(lambda x: float(x) if pd.notna(x) else None)
+        daily["value"] = daily["value"].astype(object).where(daily["value"].notna(), None)
         daily_rows = daily.to_dict(orient="records")
 
         return AnalysisResult(
@@ -77,8 +77,8 @@ class AnalysisService:
                 metric_name: metric_value,
                 "unit": unit,
             },
-            table_rows=daily_rows,
-            visualization_rows=daily_rows,
+            table_row=daily_rows,
+            visualization_row=daily_rows,
             provenance=[
                 {
                     "source_type": "database",

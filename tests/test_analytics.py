@@ -51,3 +51,22 @@ def test_daily_series_preserves_stored_values(monkeypatch):
     assert str(rows[0]['day']) == '2026-01-01'
     assert rows[0]['value'] == 12
     assert rows[0]['unit'] == 'mm'
+
+def test_variable_summary_exposes_chart_rows():
+    service = AnalysisService()
+    service.observations = Mock()
+    service.observations.get_series.return_value = [
+        {"observed_at": "2026-01-02", "value": None},
+        {"observed_at": "2026-01-01", "value": 5.0},
+    ]
+    service.variables = Mock()
+    service.variables.get_by_code.return_value = SimpleNamespace(aggregation="sum", unit="mm")
+
+    result = service.variable_summary(
+        "Airport5101", "rainfall", datetime(2026, 1, 1), datetime(2026, 1, 3)
+    )
+
+    assert result.visualization_row == result.table_row == [
+        {"observed_at": "2026-01-01T00:00:00", "value": 5.0},
+        {"observed_at": "2026-01-02T00:00:00", "value": None},
+    ]

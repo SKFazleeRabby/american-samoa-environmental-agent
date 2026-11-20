@@ -1,0 +1,13 @@
+{
+  "description": "Seed document-relevance smoke cases derived from bibliography titles. Review passages and add a held-out question set before using these as a scientific retrieval benchmark.",
+  "cases": [
+    {"id": "monitoring", "query": "What does the WRRC ASPA Hydrologic Monitoring Network Handbook document?", "expected_documents": ["ref-09"]},
+    {"id": "recharge", "query": "Participatory groundwater recharge assessment under future climate and land cover scenarios in Tutuila", "expected_documents": ["ref-08"]},
+    {"id": "seawater", "query": "Recent advances and future challenges in seawater intrusion processes investigation and management", "expected_documents": ["ref-24"]},
+    {"id": "stream_ecology", "query": "Ecological effects of drought perturbation in flowing waters", "expected_documents": ["ref-25"]},
+    {"id": "water_use", "query": "American Samoa water use data workplan for evaluation and improvement", "expected_documents": ["ref-37"]},
+    {"id": "climate_agent", "query": "ClimateAgent multi-agent orchestration for complex climate data science workflows", "expected_documents": ["ref-19"]},
+    {"id": "soil_moisture", "query": "Evaluating satellite soil moisture datasets for drought monitoring in Australia and the south west Pacific", "expected_documents": ["ref-16"]},
+    {"id": "time_scales", "query": "Relationship of drought frequency and duration to time scales McKee Doesken Kleist", "expected_documents": ["ref-14"]}
+  ]
+}

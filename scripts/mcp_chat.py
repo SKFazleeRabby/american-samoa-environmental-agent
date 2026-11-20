@@ -17,13 +17,17 @@ warnings.filterwarnings(
 async def main():
     async with MCPAdapter("http://localhost:8001/mcp") as adapter:
         tools = await adapter.list_tools()
+        if any(tool.name == "get_observation_sample" for tool in tools):
+            tools = [tool for tool in tools if tool.name != "get_observations"]
         print("Discovered MCP tools: ", [tool.name for tool in tools])
         agent = create_agent(
             model=ModelFactory.get(settings.explore_effort),
             tools = tools,
-            system_prompt="You are an environmental database exploration agent. Use MCP" \
-            "tools to discover and retrieve real database information. Do not invent unavailable" \
-            "variables."
+            system_prompt=(
+                "You are an environmental database exploration agent. Use MCP tools to discover "
+                "and retrieve real database information. Use a database summary for full-period "
+                "statistics when the observation sample is truncated. Do not invent unavailable variables."
+            )
         )
 
         while True:

@@ -1,14 +1,23 @@
 ---
 name: drought-assessment
-description: Evaluate whether available project data shows evidence of unusually dry
-meteorological conditions using approved project data and methodology.
+description: >-
+  Evaluate whether available project data shows evidence of unusually dry
+  meteorological conditions using approved project data and methodology.
 ---
-# Rules
-- Resolve the station and identify the precipitation variable, units, local dates, and available cadence from project tools.
-- Check date coverage and quality flags. Exclude invalid observations, report gaps, and keep missing rainfall distinct from measured zero.
-- Use `calculate_longest_dry_run` with a complete, chronological series of daily rainfall in millimeters. Report the threshold and the date coverage.
-- Use `calculate_percent_of_normal` only with an established, comparable baseline. Use `calculate_percentile` only with historical values that match the station, units, season, and accumulation period.
-- Report measured rainfall and coverage when possible. If no measured, comparable baseline is available, state that the data cannot establish whether conditions were unusually dry.
-- Climatology and SPI are pending approval of project methodology.
-- For hybrid questions, use the researcher for external context and cite its sources separately from local observational evidence.
-- Cite an authoritative official source for any official drought declaration.
+# Assessment order
+
+1. Apply this skill for database-backed drought calculations, current conditions, and comparisons. Questions such as "When was the last major drought?" use published research and web search. Use the research workflow for those questions. When a request combines published history with a calculation, use both sources for their respective parts.
+2. Start drought calculations with `calculate_area_drought` and set `include_station_comparison=true`, including questions about a single station. Use active stations only for the area average, station assessment, SPI, rainfall percentile, and percent-of-normal baseline. Supply verified active station codes for a named island, or omit the list for the active rainfall network. If membership cannot be verified, describe the scope as the active rainfall network.
+3. Use inactive stations only for explicitly labeled historical observational context. An old record from a nearby station can support a statement about measured rainfall over its documented period, with station, dates, units, and location caveats. Keep those observations out of active-station averages, SPI fitting, percentile distributions, and normal calculations. Missing history at an active station remains missing history.
+4. Review the area metrics before interpreting individual stations. Name the stations contributing to the area average. The tool weights their daily rainfall equally and preserves gaps when any station is missing. For multiple verified areas, run the same assessment for each and compare the area results at the same timescales and with comparable coverage.
+5. Use the station comparison to identify the lowest total rainfall, lowest comparable rainfall percentile, longest comparable dry spell, and lowest SPI at each timescale. Report ties, the stations and areas needing the most monitoring attention, and the metrics and dates behind each priority. If measures point to different places, explain which measure points where. Where area membership or coverage is insufficient to rank areas, say which area comparisons remain unresolved.
+
+# Reporting
+
+- Put the area result and attention priorities in the summary. Use a summary table for key area and station metrics. Put the side-by-side station comparison, coverage, and supporting values in the detailed table. Include a station comparison plot of rainfall, dry-spell length, or like-for-like SPI when numeric evidence is available.
+- Choose figures for the data and use varied accessible colors. Use lines or areas for time series, scatterplots for relationships, dot plots for station rankings, and boxes or histograms for measured distributions. When multiple figures are warranted, use different suitable types. Preserve gaps, units, and SPI timescales.
+- Report SPI-3, SPI-6, and SPI-12 separately with the ending month, calibration period, and SPI-based categories using USDM thresholds. Include rainfall totals, percent of normal, the dry-spell threshold, run dates, and missing days where available.
+- Report the empirical rainfall percentile for the island or area and for each station in the tables. Use the `historical_comparison.percentile` and `station_comparison.rows[].rainfall_percentile` fields from the area assessment. The percentile is 100 times the fraction of valid matched historical rainfall totals at or below the observed total, including ties. Use the same reporting dates, reference years, and window matching rule when comparing percentiles. Show the baseline years and usable historical sample size, flag sparse samples, and mark the percentile unavailable for incomplete observed rainfall or absent history. Use SPI separately for SPI-based USDM categories.
+- Treat a dry spell with gaps as a confirmed lower bound. Use complete, comparable windows when ranking stations. Report unavailable SPI separately for each timescale. If no measured, comparable baseline is available, state that the data cannot establish whether conditions were unusually dry.
+- Use targeted station tools for follow-up calculations after the area and station comparison. For supplied data, use the deterministic rainfall and dry-run calculation tools with matching inputs. Use `calculate_percentile` with rainfall totals from the same station or area, season, and accumulation window.
+- For hybrid questions, use the researcher for external context after the area and station assessment. Cite external sources for their documented impacts and the dated U.S. Drought Monitor assessment for an official USDM designation.

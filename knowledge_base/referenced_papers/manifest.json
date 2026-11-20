@@ -1,0 +1,1223 @@
+[
+  {
+    "reference": 1,
+    "title": "Climate change in American Samoa indicators and considerations for key sectors",
+    "doi": "10.5281/zenodo.4663397",
+    "source_url": "https://doi.org/10.5281/zenodo.4663397",
+    "type": "report",
+    "status": "downloaded_pdf",
+    "file": "01_climate_change_in_american_samoa_indicators_and_considerations_for_key_sectors.pdf",
+    "attempts": [
+      {
+        "url": "https://doi.org/10.5281/zenodo.4663397",
+        "outcome": "HTML or other non-PDF",
+        "resolved_url": "https://zenodo.org/records/4663397"
+      },
+      {
+        "url": "https://zenodo.org/api/records/4663397/files/climate-change-in-american-samoa-pirca-2021-low-res.pdf/content",
+        "outcome": "PDF downloaded"
+      }
+    ],
+    "candidates": [
+      "https://zenodo.org/records/4663397/files/climate-change-in-american-samoa-pirca-2021-low-res.pdf",
+      "https://zenodo.org/records/4663397/files/climate-change-in-american-samoa-pirca-2021-low-res.pdf?download=1",
+      "https://zenodo.org/records/4663397/preview/climate-change-in-american-samoa-pirca-2021-low-res.pdf?include_deleted=0",
+      "https://doi.org/10.5281/zenodo.4663397",
+      "http://hdl.handle.net/10125/76053",
+      "https://doi.org/10.5281/zenodo.4663396",
+      "https://doi.org/10.5281/zenodo.5514217"
+    ],
+    "verified_title": "Climate Change in American Sāmoa: Indicators and Considerations for Key Sectors",
+    "open_access": {
+      "is_oa": true,
+      "oa_status": "green",
+      "oa_url": "https://doi.org/10.5281/zenodo.4663396",
+      "any_repository_has_fulltext": true
+    },
+    "download_url": "https://zenodo.org/api/records/4663397/files/climate-change-in-american-samoa-pirca-2021-low-res.pdf/content",
+    "bytes": 12179028,
+    "retrieved_at_utc": "2026-11-18T22:55:30.871186+00:00",
+    "sha256": "688a58ef35612feb63a56831ea987dc095efb2483f5cebf0a8a69ef1533a2c30",
+    "pages": 64,
+    "validation": "PDF parses and all page objects are accessible.",
+    "first_page_text_excerpt": "CLIMATE CHANGE IN GUAM Indicators and Considerations for Key Sectors1 PIRCA 2021 Indicators & Considerations for Key Sectors Report for the Paciﬁ c Islands Regional Climate Assessment (PIRCA) PIRCA 2021 in American Sa-moa "
+  },
+  {
+    "reference": 2,
+    "title": "Groundwater development potential and conceptual hydrogeologic model for Tutuila",
+    "doi": "",
+    "source_url": "https://www.wrrc.hawaii.edu/publication/groundwater-development-potential-and-conceptual-hydrogeologic-model-for-tutuila-american-samoa/",
+    "type": "report",
+    "status": "downloaded_pdf",
+    "file": "02_groundwater_development_potential_and_conceptual_hydrogeologic_model_for_tutuila.pdf",
+    "attempts": [
+      {
+        "url": "https://www.wrrc.hawaii.edu/publication/groundwater-development-potential-and-conceptual-hydrogeologic-model-for-tutuila-american-samoa/",
+        "outcome": "HTML or other non-PDF",
+        "resolved_url": "https://www.wrrc.hawaii.edu/publication/groundwater-development-potential-and-conceptual-hydrogeologic-model-for-tutuila-american-samoa/"
+      },
+      {
+        "url": "https://raw.githubusercontent.com/cshuler/PhD_Archive/master/Reports/1_Shuler_etal_2019_Conceptual_Model.pdf",
+        "outcome": "PDF downloaded"
+      }
+    ],
+    "candidates": [],
+    "download_url": "https://raw.githubusercontent.com/cshuler/PhD_Archive/master/Reports/1_Shuler_etal_2019_Conceptual_Model.pdf",
+    "bytes": 6072379,
+    "retrieved_at_utc": "2026-11-18T22:55:31.049804+00:00",
+    "sha256": "689e4fd2434811a553e4aa7e95d9eca144c7da90c0b7119c6c5c894dd5950757",
+    "pages": 74,
+    "validation": "PDF parses and all page objects are accessible.",
+    "first_page_text_excerpt": "Use this one as final, 3/4 inch margins Groundwater Development Potential and Conceptual Hydrogeologic Model for Tutuila, American Samoa Christopher K. Shuler Paul R. Eyre Aly I. El-Kadi May 2019 PREPARED IN COOPERATION WITH THE American Samoa Environmental Protection Agency WATER RESOURCES RESEARCH CENTER UNIVERSITY OF HAWAI‘I AT MANOA Honolulu, H"
+  },
+  {
+    "reference": 3,
+    "title": "The varied impacts of El Nino Southern Oscillation on Pacific island climates",
+    "doi": "10.1175/JCLI-D-13-00130.1",
+    "source_url": "https://doi.org/10.1175/JCLI-D-13-00130.1",
+    "type": "paper",
+    "status": "preview_only",
+    "file": "previews/03_the_varied_impacts_of_el_nino_southern_oscillation_on_pacific_island_climates_PREVIEW_ONLY.pdf",
+    "attempts": [
+      {
+        "url": "https://doi.org/10.1175/JCLI-D-13-00130.1",
+        "outcome": "HTML or other non-PDF",
+        "resolved_url": "https://journals.ametsoc.org:443/view/journals/clim/27/11/jcli-d-13-00130.1.xml"
+      },
+      {
+        "url": "https://research.usq.edu.au/download/964de4112c571c8547ee54cac605d4f218d0b2f1593ed4b83115a74de5a39461/2797014/The%20varied%20impacts%20of%20El-Nino-southern%20oscillation%20on%20pacific%20Island%20climates.pdf",
+        "outcome": "HTTP Error 405: Not Allowed"
+      },
+      {
+        "url": "https://journals.ametsoc.org/downloadpdf/view/journals/clim/27/11/jcli-d-13-00130.1.pdf",
+        "outcome": "HTML or other non-PDF",
+        "resolved_url": "https://journals.ametsoc.org/downloadpdf/view/journals/clim/27/11/jcli-d-13-00130.1.pdf"
+      },
+      {
+        "url": "https://journals.ametsoc.org/jcli/article-pdf/27/11/4015/4026455/jcli-d-13-00130_1.pdf",
+        "outcome": "HTTP Error 404: "
+      },
+      {
+        "url": "https://eprints.usq.edu.au/42431/1/The%20varied%20impacts%20of%20El-Nino-southern%20oscillation%20on%20pacific%20Island%20climates.pdf",
+        "outcome": "<urlopen error [WinError 10060] A connection attempt failed because the connected party did not properly respond after a period of time, or established connection failed because connected host has failed to respond>"
+      },
+      {
+        "url": "http://eprints.usq.edu.au/42431/1/The%20varied%20impacts%20of%20El-Nino-southern%20oscillation%20on%20pacific%20Island%20climates.pdf",
+        "outcome": "<urlopen error [WinError 10060] A connection attempt failed because the connected party did not properly respond after a period of time, or established connection failed because connected host has failed to respond>"
+      },
+      {
+        "url": "https://journals.ametsoc.org/previewpdf/view/journals/clim/27/11/jcli-d-13-00130.1.xml",
+        "outcome": "PDF downloaded"
+      }
+    ],
+    "candidates": [
+      "https://journals.ametsoc.org/previewpdf/view/journals/clim/27/11/jcli-d-13-00130.1.xml",
+      "https://journals.ametsoc.org:443/downloadpdf/view/journals/clim/27/11/jcli-d-13-00130.1.pdf",
+      "https://doi.org/10.1175/jcli-d-13-00130.1",
+      "http://eprints.usq.edu.au/42431/1/The%20varied%20impacts%20of%20El-Nino-southern%20oscillation%20on%20pacific%20Island%20climates.pdf"
+    ],
+    "verified_title": "The Varied Impacts of El Niño–Southern Oscillation on Pacific Island Climates",
+    "open_access": {
+      "is_oa": false,
+      "oa_status": "closed",
+      "oa_url": null,
+      "any_repository_has_fulltext": false
+    },
+    "download_url": "https://journals.ametsoc.org/previewpdf/view/journals/clim/27/11/jcli-d-13-00130.1.xml",
+    "bytes": 45886,
+    "retrieved_at_utc": "2026-11-18T22:55:31.163383+00:00",
+    "version_note": "Two-page publisher preview only; the complete paper was not downloaded. Public repository/publisher full-text downloads failed; see attempts.",
+    "sha256": "30910d81e34fa214e8c5aad3cc6f4b6497c6ad373c011c078862cab45203a2f1",
+    "pages": 2,
+    "validation": "PDF parses and all page objects are accessible.",
+    "first_page_text_excerpt": "The Varied Impacts of El Nin˜ o–Southern Oscillation on Paciﬁc Island Climates BRADLEY F. MURPHY AND SCOTT B. POWER Centre for Australian Weather and Climate Research, Bureau of Meteorology, Melbourne, Victoria, Australia SIMON MCGREE National Climate Centre, Bureau of Meteorology, Melbourne, Victoria, Australia (Manuscript received 7 March 2013, i"
+  },
+  {
+    "reference": 4,
+    "title": "Characterization of dry conditions across the US Affiliated Pacific Islands during near neutral ENSO phases",
+    "doi": "10.1175/JCLI-D-17-0561.1",
+    "source_url": "https://doi.org/10.1175/JCLI-D-17-0561.1",
+    "type": "paper",
+    "status": "downloaded_pdf",
+    "file": "04_characterization_of_dry_conditions_across_the_us_affiliated_pacific_islands_during_near_neutral_enso_phases.pdf",
+    "attempts": [
+      {
+        "url": "https://www.soest.hawaii.edu/MET/Faculty/bwang/bw/paper/2018pdf/wang373.pdf",
+        "outcome": "PDF downloaded"
+      }
+    ],
+    "candidates": [],
+    "download_url": "https://www.soest.hawaii.edu/MET/Faculty/bwang/bw/paper/2018pdf/wang373.pdf",
+    "bytes": 10229510,
+    "retrieved_at_utc": "2026-11-18T22:55:31.178417+00:00",
+    "sha256": "5164f212d7dd396e2447c63278ed9f37d531c14dbb862f633bc8769f5f686c81",
+    "pages": 20,
+    "validation": "PDF parses and all page objects are accessible.",
+    "first_page_text_excerpt": "Characterization of Dry Conditions across the U.S.-Afﬁliated Paciﬁc Islands during Near-Neutral ENSO Phases ALEJANDRO LUDERT Department of Atmospheric Science, and Paciﬁc ENSO Applications Climate Center, University of Hawai’i at M/C22anoa, Honolulu, Hawaii BIN WANG Department of Atmospheric Science, University of Hawai’i at M /C22anoa, Honolulu, H"
+  },
+  {
+    "reference": 5,
+    "title": "Extreme events in the multi proxy South Pacific drought atlas",
+    "doi": "10.1007/s10584-023-03585-2",
+    "source_url": "https://doi.org/10.1007/s10584-023-03585-2",
+    "type": "paper",
+    "status": "downloaded_pdf",
+    "file": "05_extreme_events_in_the_multi_proxy_south_pacific_drought_atlas.pdf",
+    "attempts": [
+      {
+        "url": "https://doi.org/10.1007/s10584-023-03585-2",
+        "outcome": "HTML or other non-PDF",
+        "resolved_url": "https://link.springer.com/article/10.1007/s10584-023-03585-2?error=cookies_not_supported&code=ccd369d4-00bc-423a-99c4-84843600e7ea"
+      },
+      {
+        "url": "https://pure.hw.ac.uk/ws/portalfiles/portal/156983667/s10584-023-03585-2.pdf",
+        "outcome": "PDF downloaded"
+      }
+    ],
+    "candidates": [
+      "https://link.springer.com/content/pdf/10.1007/s10584-023-03585-2.pdf",
+      "https://doi.org/10.1007/s10584-023-03585-2",
+      "http://link.springer.com/10.1007/s10584-023-03585-2"
+    ],
+    "verified_title": "Extreme events in the multi-proxy South Pacific drought atlas",
+    "open_access": {
+      "is_oa": true,
+      "oa_status": "hybrid",
+      "oa_url": "https://link.springer.com/content/pdf/10.1007/s10584-023-03585-2.pdf",
+      "any_repository_has_fulltext": false
+    },
+    "download_url": "https://pure.hw.ac.uk/ws/portalfiles/portal/156983667/s10584-023-03585-2.pdf",
+    "bytes": 3534305,
+    "retrieved_at_utc": "2026-11-18T22:55:31.203417+00:00",
+    "sha256": "c09f19a0bb55372f4c39dac656dfe0829496fab18697455027ed23a420efe67b",
+    "pages": 21,
+    "validation": "PDF parses and all page objects are accessible.",
+    "first_page_text_excerpt": " Heriot-Watt University Research Gateway Extreme events in the multi-proxy South Pacific drought atlas Citation for published version: Higgins, PA, Palmer, JG, Andersen, MS, Turney, CSM & Johnson, F 2023, 'Extreme events in the multi- proxy South Pacific drought atlas', Climatic Change, vol. 176, no. 8, 105. https://doi.org/10.1007/s10584- 023-0358"
+  },
+  {
+    "reference": 6,
+    "title": "Isotopes microbes and turbidity a multi tracer approach",
+    "doi": "10.1111/gwmr.12299",
+    "source_url": "https://doi.org/10.1111/gwmr.12299",
+    "type": "paper",
+    "status": "downloaded_pdf",
+    "file": "06_isotopes_microbes_and_turbidity_a_multi_tracer_approach_author_thesis_chapter.pdf",
+    "attempts": [
+      {
+        "url": "https://doi.org/10.1111/gwmr.12299",
+        "outcome": "HTTP Error 403: Forbidden"
+      },
+      {
+        "url": "https://ngwa.onlinelibrary.wiley.com/doi/pdfdirect/10.1111/gwmr.12299",
+        "outcome": "HTTP Error 403: Forbidden"
+      },
+      {
+        "url": "https://raw.githubusercontent.com/cshuler/PhD_Archive/master/PhD_work/dissertation_chapters/Cshuler_Dissertation_Chapter_2.pdf",
+        "outcome": "PDF downloaded"
+      }
+    ],
+    "candidates": [
+      "https://doi.org/10.1111/gwmr.12299"
+    ],
+    "verified_title": "Isotopes, Microbes, and Turbidity: A Multi‐Tracer Approach to Understanding Recharge Dynamics and Groundwater Contamination in a Basaltic Island Aquifer",
+    "open_access": {
+      "is_oa": false,
+      "oa_status": "closed",
+      "oa_url": null,
+      "any_repository_has_fulltext": false
+    },
+    "download_url": "https://raw.githubusercontent.com/cshuler/PhD_Archive/master/PhD_work/dissertation_chapters/Cshuler_Dissertation_Chapter_2.pdf",
+    "bytes": 1946396,
+    "retrieved_at_utc": "2026-11-18T22:55:31.305929+00:00",
+    "version_note": "Author-deposited thesis chapter version, not the publisher-formatted journal article.",
+    "sha256": "d39c26a9eb882eafb52ed40bd5c58d62cf2b902c5873e3fcdaef81431d907509",
+    "pages": 29,
+    "validation": "PDF parses and all page objects are accessible.",
+    "first_page_text_excerpt": " 21 Chapter 2: Isotopes, Microbes, and Turbidity: A Multi‐Tracer Approach to Understanding Recharge Dynamics and Groundwater Contamination in a Basaltic Island Aquifer Abstract Wells designated as groundwater under the direct influence (GUDI) of surface water have caused an ongoing boil‐water advisory afflicting the island of Tutuila, American Samo"
+  },
+  {
+    "reference": 7,
+    "title": "Understanding surface water groundwater interaction submarine groundwater discharge and associated nutrient loading",
+    "doi": "10.1016/j.jhydrol.2019.124342",
+    "source_url": "https://doi.org/10.1016/j.jhydrol.2019.124342",
+    "type": "paper",
+    "status": "downloaded_pdf",
+    "file": "07_understanding_surface_water_groundwater_interaction_submarine_groundwater_discharge_and_associated_nutrient_loading.pdf",
+    "attempts": [
+      {
+        "url": "https://doi.org/10.1016/j.jhydrol.2019.124342",
+        "outcome": "HTML or other non-PDF",
+        "resolved_url": "https://linkinghub.elsevier.com/retrieve/pii/S0022169419310777"
+      },
+      {
+        "url": "https://repository.library.noaa.gov/view/noaa/57909/noaa_57909_DS1.pdf",
+        "outcome": "PDF downloaded"
+      }
+    ],
+    "candidates": [
+      "https://www.sciencedirect.com/science/article/am/pii/S0022169419310777",
+      "https://doi.org/10.1016/j.jhydrol.2019.124342",
+      "https://repository.library.noaa.gov/view/noaa/57909"
+    ],
+    "verified_title": "Understanding surface water–groundwater interaction, submarine groundwater discharge, and associated nutrient loading in a small tropical island watershed",
+    "open_access": {
+      "is_oa": true,
+      "oa_status": "bronze",
+      "oa_url": "https://www.sciencedirect.com/science/article/am/pii/S0022169419310777",
+      "any_repository_has_fulltext": false
+    },
+    "download_url": "https://repository.library.noaa.gov/view/noaa/57909/noaa_57909_DS1.pdf",
+    "bytes": 3513294,
+    "retrieved_at_utc": "2026-11-18T22:55:31.323931+00:00",
+    "version_note": "Author manuscript from an institutional repository.",
+    "sha256": "d4423486c11d09e2a3e3d4ad71294544f0240cab38a54c7aabfdce54e500780e",
+    "pages": 68,
+    "validation": "PDF parses and all page objects are accessible.",
+    "first_page_text_excerpt": " 1 Understanding Surface Water - Groundwater 1 Interaction, Submarine Groundwater Discharge, and 2 Associated Nutrient Loading in a Small Tropical Island 3 Watershed 4 5 Christopher K. Shuler*,a, b, Henrietta Dulaia, b, Olkeba T. Letac, Joseph Fackrell b, Eric 6 Welchb, and Aly I. El-Kadia, b 7 8 *cshuler@hawaii.edu 9 10 aWater Resources Research C"
+  },
+  {
+    "reference": 8,
+    "title": "A participatory approach to assessing groundwater recharge under future climate and land cover scenarios",
+    "doi": "10.1016/j.ejrh.2021.100785",
+    "source_url": "https://doi.org/10.1016/j.ejrh.2021.100785",
+    "type": "paper",
+    "status": "downloaded_pdf",
+    "file": "08_a_participatory_approach_to_assessing_groundwater_recharge_under_future_climate_and_land_cover_scenarios.pdf",
+    "attempts": [
+      {
+        "url": "https://doi.org/10.1016/j.ejrh.2021.100785",
+        "outcome": "HTML or other non-PDF",
+        "resolved_url": "https://linkinghub.elsevier.com/retrieve/pii/S2214581821000148"
+      },
+      {
+        "url": "https://repository.library.noaa.gov/view/noaa/59027/noaa_59027_DS1.pdf",
+        "outcome": "PDF downloaded"
+      }
+    ],
+    "candidates": [
+      "https://www.sciencedirect.com/science/article/pii/S2214581821000148/pdf",
+      "https://doi.org/10.1016/j.ejrh.2021.100785",
+      "https://doaj.org/article/429dfaa9bd564af8a76cbac21dbe78eb",
+      "https://repository.library.noaa.gov/view/noaa/59027"
+    ],
+    "verified_title": "A participatory approach to assessing groundwater recharge under future climate and land-cover scenarios, Tutuila, American Samoa",
+    "open_access": {
+      "is_oa": true,
+      "oa_status": "gold",
+      "oa_url": "https://www.sciencedirect.com/science/article/pii/S2214581821000148/pdf",
+      "any_repository_has_fulltext": true
+    },
+    "download_url": "https://repository.library.noaa.gov/view/noaa/59027/noaa_59027_DS1.pdf",
+    "bytes": 6277446,
+    "retrieved_at_utc": "2026-11-18T22:55:31.338437+00:00",
+    "sha256": "68ac28e961b77a24b466475fa908f32925cb15109fae22aa20c3937ab21f07ec",
+    "pages": 16,
+    "validation": "PDF parses and all page objects are accessible.",
+    "first_page_text_excerpt": "Journal of Hydrology: Regional Studies 34 (2021) 100785 Available online 9 February 2021 2214-5818/© 2021 The Author(s). Published by Elsevier B.V. This is an open access article under the CC BY license (http://creativecommons.org/licenses/by/4.0/). A participatory approach to assessing groundwater recharge under future climate and land-cover scena"
+  },
+  {
+    "reference": 9,
+    "title": "WRRC ASPA Hydrologic Monitoring Network Handbook",
+    "doi": "",
+    "source_url": "https://www.wrrc.hawaii.edu/publication/aspa-uhwrrc-hydrologic-monitoring-network-handbook/",
+    "type": "report",
+    "status": "downloaded_pdf",
+    "file": "09_wrrc_aspa_hydrologic_monitoring_network_handbook.pdf",
+    "attempts": [
+      {
+        "url": "https://www.wrrc.hawaii.edu/publication/aspa-uhwrrc-hydrologic-monitoring-network-handbook/",
+        "outcome": "HTML or other non-PDF",
+        "resolved_url": "https://www.wrrc.hawaii.edu/publication/aspa-uhwrrc-hydrologic-monitoring-network-handbook/"
+      },
+      {
+        "url": "https://raw.githubusercontent.com/cshuler/PhD_Archive/master/Reports/2_Shuler_El-Kadi_2018_Hydrological_Monitoring.pdf",
+        "outcome": "PDF downloaded"
+      }
+    ],
+    "candidates": [],
+    "download_url": "https://raw.githubusercontent.com/cshuler/PhD_Archive/master/Reports/2_Shuler_El-Kadi_2018_Hydrological_Monitoring.pdf",
+    "bytes": 4960820,
+    "retrieved_at_utc": "2026-11-18T22:55:31.377438+00:00",
+    "sha256": "a3f56ae9c9eb84c7be185378e5f79d04368ba4dd03fe679d4d1bd3f17d05fda9",
+    "pages": 59,
+    "validation": "PDF parses and all page objects are accessible.",
+    "first_page_text_excerpt": " Hydrologic Monitoring Network Handbook Christopher Shuler Aly I. El-Kadi April 2018 WRRC-ASPA WRRC Special Report SR-2018-02 WATER RESOURCES RESEARCH CENTER UNIVERSITY OF HAWAI‘I AT MĀNOA Honolulu, Hawai‘i 96822 Prepared in cooperation with the American Samoa Environmental Protection Agency through the US EPA Region IX Making a Visible Diﬀerence P"
+  },
+  {
+    "reference": 10,
+    "title": "Collaborative groundwater modeling open source cloud based applied science",
+    "doi": "10.1016/j.envsoft.2020.104693",
+    "source_url": "https://doi.org/10.1016/j.envsoft.2020.104693",
+    "type": "paper",
+    "status": "downloaded_pdf",
+    "file": "10_collaborative_groundwater_modeling_open_source_cloud_based_applied_science.pdf",
+    "attempts": [
+      {
+        "url": "https://doi.org/10.1016/j.envsoft.2020.104693",
+        "outcome": "HTML or other non-PDF",
+        "resolved_url": "https://linkinghub.elsevier.com/retrieve/pii/S136481521930934X"
+      },
+      {
+        "url": "https://repository.library.noaa.gov/view/noaa/59032/noaa_59032_DS1.pdf",
+        "outcome": "PDF downloaded"
+      }
+    ],
+    "candidates": [
+      "https://www.sciencedirect.com/science/article/am/pii/S136481521930934X?via%3Dihub",
+      "https://doi.org/10.1016/j.envsoft.2020.104693",
+      "https://www.preprints.org/manuscript/202003.0043/v1/download",
+      "https://doi.org/10.20944/preprints202003.0043.v1",
+      "https://repository.library.noaa.gov/view/noaa/59032"
+    ],
+    "verified_title": "Collaborative groundwater modeling: Open-source, cloud-based, applied science at a small-island water utility scale",
+    "open_access": {
+      "is_oa": true,
+      "oa_status": "hybrid",
+      "oa_url": "https://www.sciencedirect.com/science/article/am/pii/S136481521930934X?via%3Dihub",
+      "any_repository_has_fulltext": true
+    },
+    "download_url": "https://repository.library.noaa.gov/view/noaa/59032/noaa_59032_DS1.pdf",
+    "bytes": 3772421,
+    "retrieved_at_utc": "2026-11-18T22:55:31.393540+00:00",
+    "sha256": "d118b7c2dbb164bbb0dd873337cb14fff6e89bf7014a5f958da5b0338da8d7ec",
+    "pages": 15,
+    "validation": "PDF parses and all page objects are accessible.",
+    "first_page_text_excerpt": "Environmental Modelling and Software 127 (2020) 104693 Available online 10 March 2020 1364-8152/© 2020 The Authors. Published by Elsevier Ltd. This is an open access article under the CC BY license ( http://creativecommons.org/licenses/by/4.0/). Collaborative groundwater modeling: Open-source, cloud-based, applied science at a small-island water ut"
+  },
+  {
+    "reference": 11,
+    "title": "American Samoa historical climate data",
+    "doi": "",
+    "source_url": "https://www.hawaii.edu/climate-data-portal/as-historical-climate-data/",
+    "type": "web",
+    "status": "saved_webpage",
+    "file": "web_resources/11_american_samoa_historical_climate_data.html",
+    "attempts": [
+      {
+        "url": "https://www.hawaii.edu/climate-data-portal/as-historical-climate-data/",
+        "outcome": "HTML or other non-PDF",
+        "resolved_url": "https://www.hawaii.edu/climate-data-portal/as-historical-climate-data/"
+      }
+    ],
+    "candidates": [],
+    "retrieved_at_utc": "2026-11-18T22:55:31.430053+00:00",
+    "version_note": "HTML snapshot of a cited web resource; external assets and live data are not bundled.",
+    "bytes": 98524,
+    "sha256": "e2905b22e3bdf3416a3c79f5afc71731dc8d7b666ba2664fbe0c6b1bcae1c6f7",
+    "saved_page_title": "American Samoa Historical Climate Data – Hawaiʻi Climate Data Portal"
+  },
+  {
+    "reference": 12,
+    "title": "American Samoa live climate data",
+    "doi": "",
+    "source_url": "https://www.hawaii.edu/climate-data-portal/american-samoa-live-climate-data/",
+    "type": "web",
+    "status": "saved_webpage",
+    "file": "web_resources/12_american_samoa_live_climate_data.html",
+    "attempts": [
+      {
+        "url": "https://www.hawaii.edu/climate-data-portal/american-samoa-live-climate-data/",
+        "outcome": "HTML or other non-PDF",
+        "resolved_url": "https://www.hawaii.edu/climate-data-portal/american-samoa-live-climate-data/"
+      }
+    ],
+    "candidates": [],
+    "retrieved_at_utc": "2026-11-18T22:55:31.432055+00:00",
+    "version_note": "HTML snapshot of a cited web resource; external assets and live data are not bundled.",
+    "bytes": 81809,
+    "sha256": "5491eaacd2ea65e46d61cf1ff1ac57463a6da69bb0694d6e9b304bcf9a1e9692",
+    "saved_page_title": "American Samoa Live Climate Data – Hawaiʻi Climate Data Portal"
+  },
+  {
+    "reference": 13,
+    "title": "US Drought Monitor US Affiliated Pacific Islands",
+    "doi": "",
+    "source_url": "https://www.drought.gov/states/us-affiliated-pacific-islands",
+    "type": "web",
+    "status": "saved_webpage",
+    "file": "web_resources/13_us_drought_monitor_us_affiliated_pacific_islands.html",
+    "attempts": [
+      {
+        "url": "https://www.drought.gov/states/us-affiliated-pacific-islands",
+        "outcome": "HTML or other non-PDF",
+        "resolved_url": "https://www.drought.gov/states/us-affiliated-pacific-islands"
+      }
+    ],
+    "candidates": [
+      "https://statesummaries.ncics.org/downloads/PI_State_of_the_Environment_2022.pdf"
+    ],
+    "retrieved_at_utc": "2026-11-18T22:55:31.433053+00:00",
+    "version_note": "HTML snapshot of a cited web resource; external assets and live data are not bundled.",
+    "bytes": 131439,
+    "sha256": "7e90470e3e0cdb1bc25750482907ac0f0e9a9d352737bb9b5344ceb842748148",
+    "saved_page_title": "U.S. Affiliated Pacific Islands | Drought.gov"
+  },
+  {
+    "reference": 14,
+    "title": "The relationship of drought frequency and duration to time scales",
+    "doi": "",
+    "source_url": "",
+    "type": "paper",
+    "status": "downloaded_pdf",
+    "file": "14_the_relationship_of_drought_frequency_and_duration_to_time_scales.pdf",
+    "attempts": [
+      {
+        "url": "https://www.droughtmanagement.info/literature/AMS_Relationship_Drought_Frequency_Duration_Time_Scales_1993.pdf",
+        "outcome": "PDF downloaded"
+      }
+    ],
+    "candidates": [],
+    "download_url": "https://www.droughtmanagement.info/literature/AMS_Relationship_Drought_Frequency_Duration_Time_Scales_1993.pdf",
+    "bytes": 2498786,
+    "retrieved_at_utc": "2026-11-18T22:55:31.434556+00:00",
+    "sha256": "a8e08263fa88917b2c80b2328d16db031939e600f28df1abf72fef5de7aae6fc",
+    "pages": 6,
+    "validation": "PDF parses and all page objects are accessible.",
+    "first_page_text_excerpt": "Eighth Conference on Applied Climatology, 17-22 January 1993, Anaheim, California if ~ THE RELATIONSHIP OF DROUGHT FREQUENCY AND DURATION TO TIME SCALES Thomas B. McKee, Nolan J. Doesken and John Kleist Department of Atmospheric Science Colorado State University Fort Collins, CO 80523 1.0 INTRODUCTION Five practical issues become important in any a"
+  },
+  {
+    "reference": 15,
+    "title": "A multiscalar drought index sensitive to global warming standardized precipitation evapotranspiration index",
+    "doi": "10.1175/2009JCLI2909.1",
+    "source_url": "https://doi.org/10.1175/2009JCLI2909.1",
+    "type": "paper",
+    "status": "preview_only",
+    "file": "previews/15_a_multiscalar_drought_index_sensitive_to_global_warming_standardized_precipitation_evapotranspiration_index_PREVIEW_ONLY.pdf",
+    "attempts": [
+      {
+        "url": "https://doi.org/10.1175/2009JCLI2909.1",
+        "outcome": "HTML or other non-PDF",
+        "resolved_url": "https://journals.ametsoc.org:443/view/journals/clim/23/7/2009jcli2909.1.xml"
+      },
+      {
+        "url": "https://journals.ametsoc.org/downloadpdf/view/journals/clim/23/7/2009jcli2909.1.pdf",
+        "outcome": "HTML or other non-PDF",
+        "resolved_url": "https://journals.ametsoc.org/downloadpdf/view/journals/clim/23/7/2009jcli2909.1.pdf"
+      },
+      {
+        "url": "https://digital.csic.es/handle/10261/22405",
+        "outcome": "<urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get local issuer certificate (_ssl.c:1082)>"
+      },
+      {
+        "url": "https://digital.csic.es/handle/10261/22405",
+        "outcome": "HTML or other non-PDF",
+        "resolved_url": "https://digital.csic.es/handle/10261/22405"
+      },
+      {
+        "url": "https://spei.csic.es/",
+        "outcome": "HTML or other non-PDF",
+        "resolved_url": "https://spei.csic.es/"
+      },
+      {
+        "url": "https://crces.org/wp-content/uploads/2018/09/Vicente_Serrano_etal_2010.pdf",
+        "outcome": "<urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: Hostname mismatch, certificate is not valid for 'crces.org'. (_ssl.c:1082)>"
+      },
+      {
+        "url": "https://www.crces.org/wp-content/uploads/2018/09/Vicente_Serrano_etal_2010.pdf",
+        "outcome": "<urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: Hostname mismatch, certificate is not valid for 'www.crces.org'. (_ssl.c:1082)>"
+      },
+      {
+        "url": "http://crces.org/wp-content/uploads/2018/09/Vicente_Serrano_etal_2010.pdf",
+        "outcome": "HTML or other non-PDF",
+        "resolved_url": "http://crces.org/wp-content/uploads/2018/09/Vicente_Serrano_etal_2010.pdf"
+      },
+      {
+        "url": "https://journals.ametsoc.org/previewpdf/view/journals/clim/23/7/2009jcli2909.1.xml",
+        "outcome": "PDF downloaded"
+      }
+    ],
+    "candidates": [
+      "https://journals.ametsoc.org/previewpdf/view/journals/clim/23/7/2009jcli2909.1.xml",
+      "http://greenleaf.unl.edu/downloads/PDSI_Manual.pdf",
+      "https://journals.ametsoc.org:443/downloadpdf/view/journals/clim/23/7/2009jcli2909.1.pdf",
+      "https://journals.ametsoc.org/downloadpdf/journals/clim/23/7/2009jcli2909.1.pdf",
+      "https://doi.org/10.1175/2009jcli2909.1",
+      "http://hdl.handle.net/10261/202305",
+      "http://hdl.handle.net/10261/22405",
+      "https://ui.adsabs.harvard.edu/abs/2009ems..confE..59V/abstract"
+    ],
+    "verified_title": "A Multiscalar Drought Index Sensitive to Global Warming: The Standardized Precipitation Evapotranspiration Index",
+    "open_access": {
+      "is_oa": true,
+      "oa_status": "bronze",
+      "oa_url": "https://journals.ametsoc.org/downloadpdf/journals/clim/23/7/2009jcli2909.1.pdf",
+      "any_repository_has_fulltext": false
+    },
+    "download_url": "https://journals.ametsoc.org/previewpdf/view/journals/clim/23/7/2009jcli2909.1.xml",
+    "bytes": 465468,
+    "retrieved_at_utc": "2026-11-18T22:55:31.454562+00:00",
+    "version_note": "Two-page publisher preview only; the complete paper was not downloaded. Public repository/publisher full-text downloads failed; see attempts.",
+    "sha256": "0e62994ff31a0ed625659028aad601943cb2be7f37c0542c19d809812db06916",
+    "pages": 2,
+    "validation": "PDF parses and all page objects are accessible.",
+    "first_page_text_excerpt": "A Multiscalar Drought Index Sensitive to Global Warming: The Standardized Precipitation Evapotranspiration Index SERGIO M. VICENTE-SERRANO Instituto Pirenaico de Ecologı´a, Zaragoza, Spain SANTIAGO BEGUERI´A Estacio´ n Experimental de Aula Dei, Zaragoza, Spain JUAN I. LO´ PEZ-MORENO Instituto Pirenaico de Ecologı´a, Zaragoza, Spain (Manuscript rece"
+  },
+  {
+    "reference": 16,
+    "title": "Evaluating satellite soil moisture datasets for drought monitoring in Australia and the south west Pacific",
+    "doi": "10.3390/rs14163971",
+    "source_url": "https://doi.org/10.3390/rs14163971",
+    "type": "paper",
+    "status": "downloaded_pdf",
+    "file": "16_evaluating_satellite_soil_moisture_datasets_for_drought_monitoring_in_australia_and_the_south_west_pacific.pdf",
+    "attempts": [
+      {
+        "url": "https://doi.org/10.3390/rs14163971",
+        "outcome": "HTML or other non-PDF",
+        "resolved_url": "https://www.mdpi.com/2072-4292/14/16/3971"
+      },
+      {
+        "url": "https://www.mdpi.com/2072-4292/14/16/3971/pdf?version=1660642284",
+        "outcome": "PDF downloaded"
+      }
+    ],
+    "candidates": [
+      "https://www.mdpi.com/2072-4292/14/16/3971/pdf?version=1660642284",
+      "https://doi.org/10.3390/rs14163971",
+      "https://doaj.org/article/d1b5d29ab0bb4807a77ebafec3ce9d37",
+      "https://figshare.com/articles/journal_contribution/Evaluating_Satellite_Soil_Moisture_Datasets_for_Drought_Monitoring_in_Australia_and_the_South-West_Pacific/27559998"
+    ],
+    "verified_title": "Evaluating Satellite Soil Moisture Datasets for Drought Monitoring in Australia and the South-West Pacific",
+    "open_access": {
+      "is_oa": true,
+      "oa_status": "gold",
+      "oa_url": "https://www.mdpi.com/2072-4292/14/16/3971/pdf?version=1660642284",
+      "any_repository_has_fulltext": true
+    },
+    "download_url": "https://www.mdpi.com/2072-4292/14/16/3971/pdf?version=1660642284",
+    "bytes": 8968904,
+    "retrieved_at_utc": "2026-11-18T22:55:31.468561+00:00",
+    "sha256": "319599baf7596a00eb4648e993039dd791c5a5d13f6868816b8f16baafc3a846",
+    "pages": 29,
+    "validation": "PDF parses and all page objects are accessible.",
+    "first_page_text_excerpt": "Citation: Bhardwaj, J.; Kuleshov, Y.; Chua, Z.-W.; Watkins, A.B.; Choy, S.; Sun, Q. Evaluating Satellite Soil Moisture Datasets for Drought Monitoring in Australia and the South-West Paciﬁc. Remote Sens. 2022, 14, 3971. https://doi.org/10.3390/ rs14163971 Academic Editors: Olena Dubovyk and Tobias Landmann Received: 9 July 2022 Accepted: 10 August "
+  },
+  {
+    "reference": 17,
+    "title": "Drought monitoring to build climate resilience in Pacific island countries",
+    "doi": "10.3390/cli13090172",
+    "source_url": "https://doi.org/10.3390/cli13090172",
+    "type": "paper",
+    "status": "downloaded_pdf",
+    "file": "17_drought_monitoring_to_build_climate_resilience_in_pacific_island_countries.pdf",
+    "attempts": [
+      {
+        "url": "https://doi.org/10.3390/cli13090172",
+        "outcome": "HTML or other non-PDF",
+        "resolved_url": "https://www.mdpi.com/2225-1154/13/9/172"
+      },
+      {
+        "url": "https://www.mdpi.com/2225-1154/13/9/172/pdf?version=1756202650",
+        "outcome": "PDF downloaded"
+      }
+    ],
+    "candidates": [
+      "https://www.mdpi.com/2225-1154/13/9/172/pdf?version=1756202650",
+      "https://doi.org/10.3390/cli13090172"
+    ],
+    "verified_title": "Drought Monitoring to Build Climate Resilience in Pacific Island Countries",
+    "open_access": {
+      "is_oa": true,
+      "oa_status": "gold",
+      "oa_url": "https://www.mdpi.com/2225-1154/13/9/172/pdf?version=1756202650",
+      "any_repository_has_fulltext": false
+    },
+    "download_url": "https://www.mdpi.com/2225-1154/13/9/172/pdf?version=1756202650",
+    "bytes": 4531229,
+    "retrieved_at_utc": "2026-11-18T22:55:31.497590+00:00",
+    "sha256": "6923ae7e210abfafbd62e2ac870a5e0a0ab2a110821e032525fdc5175cef29bb",
+    "pages": 32,
+    "validation": "PDF parses and all page objects are accessible.",
+    "first_page_text_excerpt": "Academic Editors: Michelle Simões Reboita, Rosmeri Porfírio da Rocha and Shaukat Ali Received: 21 July 2025 Revised: 20 August 2025 Accepted: 22 August 2025 Published: 26 August 2025 Citation: Marcus, S.; Watkins, A.B.; Kuleshov, Y. Drought Monitoring to Build Climate Resilience in Pacific Island Countries. Climate 2025, 13, 172. https://doi.org/10"
+  },
+  {
+    "reference": 18,
+    "title": "Water MAS a multi agent LLM framework with instruction data decoupling for smart water management",
+    "doi": "10.1016/j.watres.2026.126163",
+    "source_url": "https://doi.org/10.1016/j.watres.2026.126163",
+    "type": "paper",
+    "status": "full_text_unavailable",
+    "file": "",
+    "attempts": [
+      {
+        "url": "https://doi.org/10.1016/j.watres.2026.126163",
+        "outcome": "HTML or other non-PDF",
+        "resolved_url": "https://linkinghub.elsevier.com/retrieve/pii/S0043135426008432"
+      },
+      {
+        "url": "https://www.sciencedirect.com/science/article/pii/S0043135426008432/pdfft",
+        "outcome": "HTTP Error 403: Forbidden"
+      },
+      {
+        "url": "https://www.sciencedirect.com/science/article/abs/pii/S0043135426008432",
+        "outcome": "HTTP Error 403: Forbidden"
+      }
+    ],
+    "candidates": [
+      "https://doi.org/10.1016/j.watres.2026.126163",
+      "https://pubmed.ncbi.nlm.nih.gov/42177893"
+    ],
+    "verified_title": "Water-MAS: A multi-agent LLM framework with instruction-data decoupling for smart water management",
+    "open_access": {
+      "is_oa": false,
+      "oa_status": "closed",
+      "oa_url": null,
+      "any_repository_has_fulltext": false
+    },
+    "retrieved_at_utc": "2026-11-18T22:55:31.521590+00:00",
+    "version_note": "No public full-text copy located. Publisher PDF returned HTTP 403; public metadata/abstract is available via the source link."
+  },
+  {
+    "reference": 19,
+    "title": "ClimateAgent multi agent orchestration for complex climate data science workflows",
+    "doi": "",
+    "source_url": "https://openreview.net/forum?id=XLWvXNumGa",
+    "type": "paper",
+    "status": "downloaded_pdf",
+    "file": "19_climateagent_multi_agent_orchestration_for_complex_climate_data_science_workflows.pdf",
+    "attempts": [
+      {
+        "url": "https://openreview.net/pdf?id=XLWvXNumGa",
+        "outcome": "HTTP Error 403: Forbidden"
+      },
+      {
+        "url": "https://openreview.net/forum?id=XLWvXNumGa",
+        "outcome": "HTML or other non-PDF",
+        "resolved_url": "https://openreview.net/challenge?redirect=%2Fforum%3Fid%3DXLWvXNumGa"
+      },
+      {
+        "url": "https://openreview.net/pdf/1592dff81b579eadf113bd4124a6fdd2677720a1.pdf",
+        "outcome": "HTTP Error 403: Forbidden"
+      },
+      {
+        "url": "https://arxiv.org/pdf/2511.20109",
+        "outcome": "PDF downloaded"
+      }
+    ],
+    "candidates": [],
+    "download_url": "https://arxiv.org/pdf/2511.20109",
+    "bytes": 4340473,
+    "retrieved_at_utc": "2026-11-18T22:55:31.521590+00:00",
+    "version_note": "OpenReview-hosted manuscript.",
+    "sha256": "7b7f1df6cc020a18a40a65d776f90c90af8542a2d4c5b9a69266c24e9a7c0760",
+    "pages": 49,
+    "validation": "PDF parses and all page objects are accessible.",
+    "first_page_text_excerpt": "CLIMATEAGENT: Multi-Agent Orchestration for Complex Climate Data Science Workflows Chenyue Li1∗, Hyeonjae Kim1∗, Wen Deng1, Mengxi Jin1, Wen Huang1, Mengqian Lu1, Binhang Yuan1† 1The Hong Kong University of Science and Technology ∗Equal contribution, †Corresponding author Abstract Climate science demands automated workflows to transform comprehensi"
+  },
+  {
+    "reference": 20,
+    "title": "HydroScholar AI a collaborative agent for end to end automated hydrological research lifecycle",
+    "doi": "10.31223/X5SV05",
+    "source_url": "https://doi.org/10.31223/X5SV05",
+    "type": "paper",
+    "status": "downloaded_pdf",
+    "file": "20_hydroscholar_ai_a_collaborative_agent_for_end_to_end_automated_hydrological_research_lifecycle.pdf",
+    "attempts": [
+      {
+        "url": "https://doi.org/10.31223/X5SV05",
+        "outcome": "HTML or other non-PDF",
+        "resolved_url": "https://eartharxiv.org/repository/view/12562/"
+      },
+      {
+        "url": "https://eartharxiv.org/repository/object/12562/download/22387/",
+        "outcome": "PDF downloaded"
+      }
+    ],
+    "candidates": [
+      "https://eartharxiv.org/repository/object/12562/download/22387/",
+      "https://doi.org/10.31223/x5sv05"
+    ],
+    "verified_title": "HydroScholar AI: A Collaborative Agent for End-to-End Automated Hydrological Research Lifecycle",
+    "open_access": {
+      "is_oa": true,
+      "oa_status": "green",
+      "oa_url": "https://eartharxiv.org/repository/object/12562/download/22387/",
+      "any_repository_has_fulltext": true
+    },
+    "download_url": "https://eartharxiv.org/repository/object/12562/download/22387/",
+    "bytes": 2056668,
+    "retrieved_at_utc": "2026-11-18T22:55:31.558521+00:00",
+    "sha256": "ec4485a3ba54dd4b8af867aa7ec952a7131a655c02c5791c09711f5395ae17eb",
+    "pages": 36,
+    "validation": "PDF parses and all page objects are accessible.",
+    "first_page_text_excerpt": "HydroScholar AI: A Collaborative Agent for End-to-End Automated Hydrological Research Lifecycle Vinay Pursnani1,2,*, Yusuf Sermet3,4, Ibrahim Demir3,5 1 Informatics, The University of Iowa, Iowa City, IA 52242, USA 2 IIHR - Hydroscience and Engineering, University of Iowa, Iowa City, IA 52242, USA 3 ByWater Institute, Tulane University, New Orleans"
+  },
+  {
+    "reference": 21,
+    "title": "Ground water reconnaissance of American Samoa",
+    "doi": "10.3133/wsp1608C",
+    "source_url": "https://doi.org/10.3133/wsp1608C",
+    "type": "report",
+    "status": "downloaded_pdf",
+    "file": "21_ground_water_reconnaissance_of_american_samoa.pdf",
+    "attempts": [
+      {
+        "url": "https://pubs.usgs.gov/wsp/1608c/report.pdf",
+        "outcome": "PDF downloaded"
+      }
+    ],
+    "candidates": [],
+    "download_url": "https://pubs.usgs.gov/wsp/1608c/report.pdf",
+    "bytes": 678880,
+    "retrieved_at_utc": "2026-11-18T22:55:31.582994+00:00",
+    "sha256": "e87db295002f1c4e805700a3a7e3cec7fb8030a2648dde6f2a9a4491477e1c0f",
+    "pages": 29,
+    "validation": "PDF parses and all page objects are accessible.",
+    "first_page_text_excerpt": "Ground-Water Reconnaissance of American Samoa GEOLOGICAL SURVEY WATER-SUPPLY PAPER 1608-C Prepared in cooperation with the Territory of American Samoa"
+  },
+  {
+    "reference": 22,
+    "title": "Provisional hydrogeologic data and recommendations for sustainable groundwater management Tutuila",
+    "doi": "",
+    "source_url": "https://www.wrrc.hawaii.edu/publication/provisional-hydrogeologic-data-and-recommendations-for-sustainable-groundwater-management-tutuila-american-samoa/",
+    "type": "report",
+    "status": "downloaded_pdf",
+    "file": "22_provisional_hydrogeologic_data_and_recommendations_for_sustainable_groundwater_management_tutuila.pdf",
+    "attempts": [
+      {
+        "url": "https://www.wrrc.hawaii.edu/publication/provisional-hydrogeologic-data-and-recommendations-for-sustainable-groundwater-management-tutuila-american-samoa/",
+        "outcome": "HTML or other non-PDF",
+        "resolved_url": "https://www.wrrc.hawaii.edu/publication/provisional-hydrogeologic-data-and-recommendations-for-sustainable-groundwater-management-tutuila-american-samoa/"
+      },
+      {
+        "url": "https://raw.githubusercontent.com/cshuler/PhD_Archive/master/Reports/3_Shuler_El-Kadi_2018_Prov_GW_Recs.pdf",
+        "outcome": "PDF downloaded"
+      }
+    ],
+    "candidates": [],
+    "download_url": "https://raw.githubusercontent.com/cshuler/PhD_Archive/master/Reports/3_Shuler_El-Kadi_2018_Prov_GW_Recs.pdf",
+    "bytes": 5192104,
+    "retrieved_at_utc": "2026-11-18T22:55:31.587248+00:00",
+    "sha256": "b5cf06a851eca553012eca9b05125f329ec9aaba69abd492769f395194176bdf",
+    "pages": 82,
+    "validation": "PDF parses and all page objects are accessible.",
+    "first_page_text_excerpt": "University of Hawaii Water Resources Research Center UNIVERSITY OF HAWAI’I AT MĀNOA Honolulu, Hawai’i 96822 Provisional Hydrogeologic Data and Recommendations for Sustainable Groundwater Management, Tutuila American Samoa Christopher K. Shuler Aly I. El-Kadi Special Report SR-2018-03 Prepared in cooperation with American Samoa Environmental Protect"
+  },
+  {
+    "reference": 23,
+    "title": "Reconnaissance of the hydrogeology of Tau American Samoa",
+    "doi": "10.3133/sir20045240",
+    "source_url": "https://doi.org/10.3133/sir20045240",
+    "type": "report",
+    "status": "downloaded_pdf",
+    "file": "23_reconnaissance_of_the_hydrogeology_of_tau_american_samoa.pdf",
+    "attempts": [
+      {
+        "url": "https://pubs.usgs.gov/sir/2004/5240/pdf/sir20045240.pdf",
+        "outcome": "HTTP Error 404: Not Found"
+      },
+      {
+        "url": "https://doi.org/10.3133/sir20045240",
+        "outcome": "HTML or other non-PDF",
+        "resolved_url": "https://pubs.usgs.gov/publication/sir20045240"
+      },
+      {
+        "url": "https://pubs.usgs.gov/sir/2004/5240/pdf/sir2004-5240.pdf",
+        "outcome": "PDF downloaded"
+      }
+    ],
+    "candidates": [
+      "https://pubs.usgs.gov/sir/2004/5240/pdf/sir2004-5240.pdf",
+      "https://doi.org/10.3133/sir20045240"
+    ],
+    "verified_title": "Reconnaissance of the hydrogeology of Ta'u, American Samoa",
+    "open_access": {
+      "is_oa": false,
+      "oa_status": "closed",
+      "oa_url": null,
+      "any_repository_has_fulltext": false
+    },
+    "download_url": "https://pubs.usgs.gov/sir/2004/5240/pdf/sir2004-5240.pdf",
+    "bytes": 2393723,
+    "retrieved_at_utc": "2026-11-18T22:55:31.629251+00:00",
+    "sha256": "4c0324d574ffe6b469810f5063cf417aa023ce89256079dde46fd8ea3e514d2a",
+    "pages": 25,
+    "validation": "PDF parses and all page objects are accessible.",
+    "first_page_text_excerpt": "Prepared in cooperation with the American Samoa Power Authority Reconnaissance of the Hydrogeology of Ta’u, American Samoa U.S. Department of the Interior U.S. Geological Survey Scientific Investigations Report 2004-5240 � ������ � ��� ��� ����������� ����� ������� ������ ������ ������� ������� ��������������� ����� ���������� ������� ���� ��������"
+  },
+  {
+    "reference": 24,
+    "title": "Seawater intrusion processes investigation and management recent advances and future challenges",
+    "doi": "10.1016/j.advwatres.2012.03.004",
+    "source_url": "https://doi.org/10.1016/j.advwatres.2012.03.004",
+    "type": "paper",
+    "status": "downloaded_pdf",
+    "file": "24_seawater_intrusion_processes_investigation_and_management_recent_advances_and_future_challenges.pdf",
+    "attempts": [
+      {
+        "url": "https://doi.org/10.1016/j.advwatres.2012.03.004",
+        "outcome": "HTML or other non-PDF",
+        "resolved_url": "https://linkinghub.elsevier.com/retrieve/pii/S030917081200053X"
+      },
+      {
+        "url": "https://infoscience.epfl.ch/bitstreams/5bc93741-fd14-483c-97ca-09b87bde9a77/download",
+        "outcome": "PDF downloaded"
+      }
+    ],
+    "candidates": [
+      "https://doi.org/10.1016/j.advwatres.2012.03.004",
+      "http://hdl.handle.net/1854/LU-2938808",
+      "http://infoscience.epfl.ch/record/175529",
+      "https://infoscience.epfl.ch/handle/20.500.14299/78543",
+      "http://www.vliz.be/nl/open-marien-archief?module=ref&refid=222386",
+      "http://citeseerx.ist.psu.edu/viewdoc/summary?doi=10.1.1.352.3408"
+    ],
+    "verified_title": "Seawater intrusion processes, investigation and management: Recent advances and future challenges",
+    "open_access": {
+      "is_oa": true,
+      "oa_status": "green",
+      "oa_url": "http://infoscience.epfl.ch/record/175529",
+      "any_repository_has_fulltext": true
+    },
+    "download_url": "https://cf002.cdn.4science.cloud/4s-assetstore-epfl-prod/11/99/86/119986522828929437880062591177593905006?response-content-type=application%2Fpdf&response-content-disposition=attachment%3B+filename%3D%22Manuscript_20120228_final.pdf%22%3B+filename*%3DUTF-8%27%27Manuscript_20120228_final.pdf&Expires=1795042281&Signature=cpbwAyUhloWxCy39dvqVPuD~RBsyg5Z2yCbjpJOwqumb9sygCZb2Hzv76qZnJg8Xbx0vf1vhGNZVJszQ5ivQPtA9aJzQGuePr9UBZVwLHEQdSNxkpsbG0oq1135-BdAcw1YubbHN33uP1Nxz8U1w79X0b5g-XO6JwZMZCzt2Z07ErF3CPCZIku4GOsRgGwqhPYWTT8ZDp3aWttgiualQnU8Iex6uarmYuzQphMv0jML8icDWAxG-tDYAqCdeccr0-Bsew4EB3f~C4kTpyKZ4sMsh42Gjo7v5e826Sv0~MIErNjrYN-Ipe3zIwK6e3~V-VLUR1WrcJj~acBCAEvRtdg__&Key-Pair-Id=K20AKEP5FKG3TS",
+    "bytes": 1260193,
+    "retrieved_at_utc": "2026-11-18T22:55:31.708764+00:00",
+    "version_note": "Author manuscript from an institutional repository.",
+    "sha256": "8da6ee5db0b64f5cc3892b7e3f400031e9e2348bbe5debc2e354c67bed72b692",
+    "pages": 116,
+    "validation": "PDF parses and all page objects are accessible.",
+    "first_page_text_excerpt": "1 Seawater intrusion processes, investigation and management: Recent advances and future challenges Adrian D. Wernera,b*, Mark Bakkerd, Vincent E.A. Posta,b, Alexander Vandenbohedec, Chunhui Lua.b, Behzad Ataie-Ashtiania,b, Craig T. Simmonsa,b, D. A. Barrye aNational Centre for Groundwater Research & Training, Flinders University, GPO Box 2100, Ade"
+  },
+  {
+    "reference": 25,
+    "title": "Ecological effects of perturbation by drought in flowing waters",
+    "doi": "10.1046/j.1365-2427.2003.01086.x",
+    "source_url": "https://doi.org/10.1046/j.1365-2427.2003.01086.x",
+    "type": "paper",
+    "status": "downloaded_pdf",
+    "file": "25_ecological_effects_of_perturbation_by_drought_in_flowing_waters.pdf",
+    "attempts": [
+      {
+        "url": "https://doi.org/10.1046/j.1365-2427.2003.01086.x",
+        "outcome": "HTTP Error 403: Forbidden"
+      },
+      {
+        "url": "https://onlinelibrary.wiley.com/doi/pdfdirect/10.1046/j.1365-2427.2003.01086.x",
+        "outcome": "HTTP Error 403: Forbidden"
+      },
+      {
+        "url": "https://citeseerx.ist.psu.edu/document?doi=4a247741d42f84d3ed18e666a581dddb27a7d5f0&repid=rep1&type=pdf",
+        "outcome": "PDF downloaded"
+      }
+    ],
+    "candidates": [
+      "https://onlinelibrary.wiley.com/doi/pdfdirect/10.1046/j.1365-2427.2003.01086.x",
+      "https://doi.org/10.1046/j.1365-2427.2003.01086.x",
+      "http://citeseerx.ist.psu.edu/viewdoc/summary?doi=10.1.1.659.8127"
+    ],
+    "verified_title": "Ecological effects of perturbation by drought in flowing waters",
+    "open_access": {
+      "is_oa": true,
+      "oa_status": "bronze",
+      "oa_url": "https://onlinelibrary.wiley.com/doi/pdfdirect/10.1046/j.1365-2427.2003.01086.x",
+      "any_repository_has_fulltext": false
+    },
+    "download_url": "https://web.archive.org/web/20240423020452/https://citeseerx.ist.psu.edu/document?repid=rep1&type=pdf&doi=4a247741d42f84d3ed18e666a581dddb27a7d5f0",
+    "bytes": 147222,
+    "retrieved_at_utc": "2026-11-18T22:55:31.727766+00:00",
+    "sha256": "9280c7d12ebf2a174585e88c2874fc38b5c1783e398b5f3513911134fa1d203a",
+    "pages": 12,
+    "validation": "PDF parses and all page objects are accessible.",
+    "first_page_text_excerpt": "Ecological effects of perturbation by drought in ﬂowing waters P. S. LAKE School of Biological Sciences and Cooperative Research Centre for Freshwater Ecology, Monash University, Clayton, Victoria, Australia SUMMARY 1. Knowledge of the ecology of droughts in ﬂowing waters is scattered and fragmentary, with much of the available information being ga"
+  },
+  {
+    "reference": 26,
+    "title": "Stream Life in Hawaii National Parks effects of drought on stream animals",
+    "doi": "",
+    "source_url": "https://home.nps.gov/articles/pacn-stream-animals-drought.htm",
+    "type": "web",
+    "status": "saved_webpage",
+    "file": "web_resources/26_stream_life_in_hawaii_national_parks_effects_of_drought_on_stream_animals.html",
+    "attempts": [
+      {
+        "url": "https://home.nps.gov/articles/pacn-stream-animals-drought.htm",
+        "outcome": "HTML or other non-PDF",
+        "resolved_url": "https://home.nps.gov/articles/pacn-stream-animals-drought.htm"
+      }
+    ],
+    "candidates": [],
+    "retrieved_at_utc": "2026-11-18T22:55:31.738272+00:00",
+    "version_note": "HTML snapshot of a cited web resource; external assets and live data are not bundled.",
+    "bytes": 42229,
+    "sha256": "2d45c7b0cc620945ccecd6b6d4346693161313a3c478ba07333bfc916b83fff1",
+    "saved_page_title": "Stream Life in Hawai‘i National Parks (U.S. National Park Service)"
+  },
+  {
+    "reference": 27,
+    "title": "ASPA Wastewater Utility Plan",
+    "doi": "",
+    "source_url": "https://www.aspower.com/aspaweb/Bids/ASPA25.069%20-%20Attachment%20G4.pdf",
+    "type": "report",
+    "status": "downloaded_pdf",
+    "file": "27_aspa_wastewater_utility_plan.pdf",
+    "attempts": [
+      {
+        "url": "https://www.aspower.com/aspaweb/Bids/ASPA25.069%20-%20Attachment%20G4.pdf",
+        "outcome": "PDF downloaded"
+      }
+    ],
+    "candidates": [],
+    "download_url": "https://www.aspower.com/aspaweb/Bids/ASPA25.069%20-%20Attachment%20G4.pdf",
+    "bytes": 24165163,
+    "retrieved_at_utc": "2026-11-18T22:55:31.739274+00:00",
+    "sha256": "af366a61437ab5574a5b60afd4297d90b953e38cd8c41519002150f31606b2ff",
+    "pages": 450,
+    "validation": "PDF parses and all page objects are accessible.",
+    "first_page_text_excerpt": " WASTEWATER UTILITY PLAN American Samoa Power Authority March 2025 Prepared by: 392 W. Winchester St. Suite 300 Salt Lake City, UT 84107 (801) 886-9052 | www.jub.com "
+  },
+  {
+    "reference": 28,
+    "title": "Collaborating for success sustaining water supply on a Pacific island",
+    "doi": "",
+    "source_url": "https://toolkit.climate.gov/case-study/collaborating-success-sustaining-water-supply-pacific-island",
+    "type": "web",
+    "status": "saved_webpage",
+    "file": "web_resources/28_collaborating_for_success_sustaining_water_supply_on_a_pacific_island.html",
+    "attempts": [
+      {
+        "url": "https://toolkit.climate.gov/case-study/collaborating-success-sustaining-water-supply-pacific-island",
+        "outcome": "HTML or other non-PDF",
+        "resolved_url": "https://toolkit.climate.gov/case-study/collaborating-success-sustaining-water-supply-pacific-island"
+      }
+    ],
+    "candidates": [],
+    "retrieved_at_utc": "2026-11-18T22:55:31.833721+00:00",
+    "version_note": "HTML snapshot of a cited web resource; external assets and live data are not bundled.",
+    "bytes": 76683,
+    "sha256": "262fd9facb724f85935915bf96f8f11e2dad0553d0caabf126d4ac63fe30a614",
+    "saved_page_title": "Collaborating for Success: Sustaining Water Supply on a Pacific Island | U.S. Climate Resilience Toolkit"
+  },
+  {
+    "reference": 29,
+    "title": "Regional Climate Trends and Scenarios Climate of the Pacific Islands NESDIS 142 8",
+    "doi": "",
+    "source_url": "https://www.pacificclimatechange.net/country/american-samoa",
+    "type": "report",
+    "status": "downloaded_pdf",
+    "file": "29_regional_climate_trends_and_scenarios_climate_of_the_pacific_islands_nesdis_142_8.pdf",
+    "attempts": [
+      {
+        "url": "https://www.nesdis.noaa.gov/sites/default/files/2021-06/NOAA_NESDIS_Tech_Report_142-8-Climate_of_the_Pacific_Islands.pdf",
+        "outcome": "HTTP Error 404: Not Found"
+      },
+      {
+        "url": "https://www.pacificclimatechange.net/country/american-samoa",
+        "outcome": "HTML or other non-PDF",
+        "resolved_url": "https://www.pacificclimatechange.net/country/american-samoa"
+      },
+      {
+        "url": "https://www.nesdis.noaa.gov/technical_reports/NOAA_NESDIS_Tech_Report_142-8-Climate_of_the_Pacific_Islands.pdf",
+        "outcome": "HTTP Error 404: Not Found"
+      },
+      {
+        "url": "https://opd.gov.mp/library/smart-safe-growth/regional-climate-trends-and-scenarios-for-the-us-national-climate-assessment-climate-of-the-pacific-islands/regional-climate-trends-and-scenarios-for-the-us-national-climate-assessment-climate-of-the-pacific-islands.pdf",
+        "outcome": "PDF downloaded"
+      }
+    ],
+    "candidates": [
+      "http://doc.as.gov/wp-content/uploads/2015/01/FINAL_EDIPAS_NOV_2014-1.pdf",
+      "http://www.gcca.eu/sites/default/files/ACP/the_pacific_islands_framework_for_action_on_climate_change_pifacc_2006-2015.pdf",
+      "http://data.nodc.noaa.gov/coris/library/NOAA/CRCP/other/grants/NA11NOS4820008/ClimateChange_Adapt_Framework.pdf",
+      "http://www.nesdis.noaa.gov/technical_reports/NOAA_NESDIS_Tech_Report_142-8-Climate_of_the_Pacific_Islands.pdf",
+      "https://www.doi.gov/sites/doi.opengov.ibmcloud.com/files/uploads/1.%20American-Samoas-Climate-Change-Initiatives.pdf"
+    ],
+    "download_url": "https://opd.gov.mp/library/smart-safe-growth/regional-climate-trends-and-scenarios-for-the-us-national-climate-assessment-climate-of-the-pacific-islands/regional-climate-trends-and-scenarios-for-the-us-national-climate-assessment-climate-of-the-pacific-islands.pdf",
+    "bytes": 2671173,
+    "retrieved_at_utc": "2026-11-18T22:55:31.835726+00:00",
+    "sha256": "1f5eb4ffff7fbd4bf419173b06bf27b8fcdaa0180a6418e2051c7ead5bbd55bf",
+    "pages": 52,
+    "validation": "PDF parses and all page objects are accessible.",
+    "first_page_text_excerpt": " NOAA Technical Report NESDIS 142-8 Regional Climate Trends and Scenarios for the U.S. National Climate Assessment Part 8. Climate of the Pacific Islands Washington, D.C. January 2013 U.S. DEPARTMENT OF COMMERCE National Oceanic and Atmospheric Administration National Environmental Satellite, Data, and Information Service "
+  },
+  {
+    "reference": 30,
+    "title": "USGS Stream gaging program history Water Resources Investigations Report 84 4126",
+    "doi": "",
+    "source_url": "https://pubs.usgs.gov/wri/1984/4126/report.pdf",
+    "type": "report",
+    "status": "downloaded_pdf",
+    "file": "30_usgs_stream_gaging_program_history_water_resources_investigations_report_84_4126.pdf",
+    "attempts": [
+      {
+        "url": "https://pubs.usgs.gov/wri/1984/4126/report.pdf",
+        "outcome": "PDF downloaded"
+      }
+    ],
+    "candidates": [],
+    "download_url": "https://pubs.usgs.gov/wri/1984/4126/report.pdf",
+    "bytes": 992685,
+    "retrieved_at_utc": "2026-11-18T22:55:31.851778+00:00",
+    "verified_title": "Cost-effectiveness of the stream-gaging program in the Hawaii District",
+    "version_note": "Downloaded the exact USGS report linked in the bibliography (84-4126); its actual title differs from the bibliography description.",
+    "sha256": "faa2ee88bf4637cbb2daece4daddd90edbd4768f78f63ce14f6917cb641f7e3d",
+    "pages": 83,
+    "validation": "PDF parses and all page objects are accessible.",
+    "first_page_text_excerpt": "COST-EFFECTIVENESS OF THE STREAM-GAGING PROGRAM IN THE HAWAII DISTRICT By I. Matsuoka, R. Lee, and W. 0. Thomas, Jr. U.S. GEOLOGICAL SURVEY Water-Resources Investigations Report 84-4126 Honolulu, Hawai i 1985"
+  },
+  {
+    "reference": 31,
+    "title": "Water Resources Data Hawaii and Other Pacific Areas Water Year 1986",
+    "doi": "",
+    "source_url": "https://pubs.usgs.gov/wdr/1986/hi-86-2/report.pdf",
+    "type": "report",
+    "status": "downloaded_pdf",
+    "file": "31_water_resources_data_hawaii_and_other_pacific_areas_water_year_1986.pdf",
+    "attempts": [
+      {
+        "url": "https://pubs.usgs.gov/wdr/1986/hi-86-2/report.pdf",
+        "outcome": "PDF downloaded"
+      }
+    ],
+    "candidates": [],
+    "download_url": "https://pubs.usgs.gov/wdr/1986/hi-86-2/report.pdf",
+    "bytes": 26541193,
+    "retrieved_at_utc": "2026-11-18T22:55:31.859783+00:00",
+    "sha256": "f0a9bff43559a8ae65e90d8ab3c7155e8793e5bb5abfb3fb4151a1e02af42a1f",
+    "pages": 140,
+    "validation": "PDF parses and all page objects are accessible.",
+    "first_page_text_excerpt": " • ••••••••••••••••••••••••••• • • • • • • • • • • ••• •• • • ••• • • • • •••• • • ••••••••••••• • ••• ••• • • •• •• • • • • • •• • • • • Water Resources Data Hawaii and other Pacific Areas Water Year 1986 Volume 2. Guam, Northern Mariana Islands, Federated States of Micronesia, Palau, and American Samoa c.f,OLOGICAL s, ikeSI ON, 1/4 (49/ fr • • . "
+  },
+  {
+    "reference": 32,
+    "title": "WRRC ASPA Hydrologic Monitoring Network Management Summary",
+    "doi": "",
+    "source_url": "https://americansamoa-data.sprep.org/system/files/Management_Summary_Hydro_Monitoring%20%281%29.pdf",
+    "type": "report",
+    "status": "downloaded_pdf",
+    "file": "32_wrrc_aspa_hydrologic_monitoring_network_management_summary.pdf",
+    "attempts": [
+      {
+        "url": "https://americansamoa-data.sprep.org/system/files/Management_Summary_Hydro_Monitoring%20%281%29.pdf",
+        "outcome": "HTTP Error 403: Forbidden"
+      },
+      {
+        "url": "https://raw.githubusercontent.com/cshuler/PhD_Archive/master/Reports/Management_Summary_Hydro_Monitoring.pdf",
+        "outcome": "PDF downloaded"
+      }
+    ],
+    "candidates": [],
+    "download_url": "https://raw.githubusercontent.com/cshuler/PhD_Archive/master/Reports/Management_Summary_Hydro_Monitoring.pdf",
+    "bytes": 1310506,
+    "retrieved_at_utc": "2026-11-18T22:55:31.994293+00:00",
+    "sha256": "f9f90c78250a638efb33a9e7268b44dbfebfccf62d266a62ed40118e1e780589",
+    "pages": 3,
+    "validation": "PDF parses and all page objects are accessible.",
+    "first_page_text_excerpt": "Introducing the Tutuila Hydrologic Monitoring Network A MAnAgeMent SuMMAry to SuppliMent the 2018 ASpA-uhWrrC hydrologiC Monitoring netWork hAndbook Christopher K. Shuler and Aly El-Kadi. University of Hawaii Water Resources Research Center and Pacific RISA This document synthesizes the Hydrologic Monitoring Network Handbook produced as a WRRC spec"
+  },
+  {
+    "reference": 33,
+    "title": "Pacific Island Network Climate Monitoring",
+    "doi": "",
+    "source_url": "https://home.nps.gov/im/pacn/climate.htm",
+    "type": "web",
+    "status": "saved_webpage",
+    "file": "web_resources/33_pacific_island_network_climate_monitoring.html",
+    "attempts": [
+      {
+        "url": "https://home.nps.gov/im/pacn/climate.htm",
+        "outcome": "HTML or other non-PDF",
+        "resolved_url": "https://home.nps.gov/im/pacn/climate.htm"
+      }
+    ],
+    "candidates": [],
+    "retrieved_at_utc": "2026-11-18T22:55:32.014292+00:00",
+    "version_note": "HTML snapshot of a cited web resource; external assets and live data are not bundled.",
+    "bytes": 46043,
+    "sha256": "6ab5c12778de8f3ced29ab0aff0061151ad5ac8f967ca150e93923d887d2e901",
+    "saved_page_title": "Climate Monitoring (U.S. National Park Service)"
+  },
+  {
+    "reference": 34,
+    "title": "American Samoa Observatory Cape Matatula site information",
+    "doi": "",
+    "source_url": "https://gml.noaa.gov/dv/site/index.php?stacode=smo",
+    "type": "web",
+    "status": "saved_webpage",
+    "file": "web_resources/34_american_samoa_observatory_cape_matatula_site_information.html",
+    "attempts": [
+      {
+        "url": "https://gml.noaa.gov/dv/site/index.php?stacode=smo",
+        "outcome": "HTML or other non-PDF",
+        "resolved_url": "https://gml.noaa.gov/dv/site/index.php?stacode=smo"
+      }
+    ],
+    "candidates": [],
+    "retrieved_at_utc": "2026-11-18T22:55:32.016294+00:00",
+    "version_note": "HTML snapshot of a cited web resource; external assets and live data are not bundled.",
+    "bytes": 106805,
+    "sha256": "babd5764202dd090f694349c8f2145fba5e9b9ebfcabbc205d54fbe167cbe64c",
+    "saved_page_title": "Measurement Sites - SMO - NOAA Global Monitoring Laboratory"
+  },
+  {
+    "reference": 35,
+    "title": "Weather Service Office Pago Pago observations",
+    "doi": "",
+    "source_url": "https://www.weather.gov/ppg/observations",
+    "type": "web",
+    "status": "saved_webpage",
+    "file": "web_resources/35_weather_service_office_pago_pago_observations.html",
+    "attempts": [
+      {
+        "url": "https://www.weather.gov/ppg/observations",
+        "outcome": "HTML or other non-PDF",
+        "resolved_url": "https://www.weather.gov/ppg/observations"
+      }
+    ],
+    "candidates": [],
+    "retrieved_at_utc": "2026-11-18T22:55:32.018301+00:00",
+    "version_note": "HTML snapshot of a cited web resource; external assets and live data are not bundled.",
+    "bytes": 54890,
+    "sha256": "82fbee346004e0461366161e2209d1e36251c06748ffaeead6da5cfb7e585634",
+    "saved_page_title": "A listing of links for the Automated Meteorological Weather Stations (AMOS) in American Samoa."
+  },
+  {
+    "reference": 36,
+    "title": "US Territories Public Debt and Economic Outlook 2025 Update GAO 25 107560",
+    "doi": "",
+    "source_url": "https://files.gao.gov/reports/GAO-25-107560/index.html",
+    "type": "report",
+    "status": "downloaded_pdf",
+    "file": "36_us_territories_public_debt_and_economic_outlook_2025_update_gao_25_107560.pdf",
+    "attempts": [
+      {
+        "url": "https://www.gao.gov/assets/gao-25-107560.pdf",
+        "outcome": "PDF downloaded"
+      }
+    ],
+    "candidates": [],
+    "download_url": "https://www.gao.gov/assets/gao-25-107560.pdf",
+    "bytes": 11092116,
+    "retrieved_at_utc": "2026-11-18T22:55:32.019305+00:00",
+    "sha256": "2a2bee932bba7d3a7e7505163142e65f93614c44a33b4123a13fe5f3e752bf45",
+    "pages": 103,
+    "validation": "PDF parses and all page objects are accessible.",
+    "first_page_text_excerpt": " U.S. TERRITORIES Public Debt and Economic Outlook — 2025 Update Report to Congressional Committees June 2025 GAO-25-107560 United States Government Accountability Office "
+  },
+  {
+    "reference": 37,
+    "title": "American Samoa Water Use Data A Workplan for Evaluation and Improvement",
+    "doi": "",
+    "source_url": "https://americansamoa-data.sprep.org/system/files/Shuler%202018%20%281%29.pdf",
+    "type": "report",
+    "status": "downloaded_pdf",
+    "file": "37_american_samoa_water_use_data_a_workplan_for_evaluation_and_improvement.pdf",
+    "attempts": [
+      {
+        "url": "https://americansamoa-data.sprep.org/system/files/Shuler%202018%20%281%29.pdf",
+        "outcome": "HTTP Error 403: Forbidden"
+      },
+      {
+        "url": "https://raw.githubusercontent.com/cshuler/PhD_Archive/master/Reports/ASPA_WUDR_Workplan_Final.pdf",
+        "outcome": "PDF downloaded"
+      }
+    ],
+    "candidates": [],
+    "download_url": "https://raw.githubusercontent.com/cshuler/PhD_Archive/master/Reports/ASPA_WUDR_Workplan_Final.pdf",
+    "bytes": 3655249,
+    "retrieved_at_utc": "2026-11-18T22:55:32.042850+00:00",
+    "sha256": "2ed0aecaef806b2c9380f3dd4f9d417425ef72268ba8b44c81e2d0dddae01f53",
+    "pages": 57,
+    "validation": "PDF parses and all page objects are accessible.",
+    "first_page_text_excerpt": " American Samoa Water Use Data: A Workplan for Evaluation and Improvement Prepared for: American Samoa Power Authority ASPA, P.O. Box PPB Pago Pago, American Samoa 96799 Prepared by: Shuler Hydrologic LLC 796 Isenberg St. Suite 12E Honolulu, HI 96826 Project No.: ASPA18.012 Report Date: August 31, 2018"
+  }
+]

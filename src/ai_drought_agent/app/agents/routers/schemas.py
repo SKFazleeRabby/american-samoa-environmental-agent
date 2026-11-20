@@ -3,13 +3,14 @@ from pydantic import BaseModel
 
 
 class RouteDecision(BaseModel):
-    route: Literal["explore", "analytic", "dashboard", "conversation"]
+    route: Literal["explore", "analytic", "research", "visualize", "dashboard", "conversation"]
     intent: Literal ["EXPLORE", "ANALYTICAL", "KNOWLEDGE", "HYBRID", "VISUALIZATION", "CONVERSATIONAL"]
     decision_question: bool = False
     data_required: bool = False
     rag_required: bool = False
     web_required: bool = False
     methodology_required: bool = False
+    drought_required: bool = False
     visualization_required: bool = False
     effort: Literal["low", "medium", "high"] = "low"
     rationale: str

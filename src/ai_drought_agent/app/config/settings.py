@@ -1,4 +1,4 @@
-from pydantic import SecretStr
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -26,6 +26,14 @@ class Settings(BaseSettings):
     max_retries: int = 2
     max_rows: int = 10000
     query_timeout_seconds: int = 30
+    rag_enabled: bool = False
+    rag_corpus_root: str = "knowledge_base/referenced_papers"
+    rag_embedding_base_url: str = "https://api.openai.com/v1"
+    rag_embedding_api_key: SecretStr = SecretStr("")
+    rag_embedding_model: str = "text-embedding-3-small"
+    rag_embedding_dimensions: int = Field(default=1536, ge=1, le=16000)
+    rag_top_k: int = Field(default=6, ge=1, le=10)
+    rag_context_max_chars: int = Field(default=18000, ge=100, le=40000)
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8", extra="ignore"
