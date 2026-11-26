@@ -1,15 +1,41 @@
 name: drought-database
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+x-database-environment: &database-environment
+  DATABASE_URL: ""
+  DB_HOST: db
+  DB_PORT: "5432"
+  DB_NAME: ${db_name:-drought}
+  DB_USER: ${db_user:-${db_user:-drought}}
+  DB_PASSWORD: ${db_password:?Set db_password in .env}
+  DATABASE_CONNECT_TIMEOUT_SECONDS: ${DATABASE_CONNECT_TIMEOUT_SECONDS:-5}
+
+x-ingestion: &ingestion
+  image: ai-drought-ingestion:local
+  pull_policy: build
+  build:
+    context: .
+    dockerfile: docker/ingestion.Dockerfile
+  init: true
+  restart: "no"
+  logging: *logging
+  volumes:
+    - ./database/sources:/app/database/sources:ro
+    - ./outputs/ingestion:/app/outputs/ingestion
+
 services:
   db:
-    image: ai-drought-database:local
-    build:
-      context: .
-      dockerfile: docker/Dockerfile
-      target: database
+    image: timescale/timescaledb:latest-pg17@sha256:2f5e6969faa5cd7f4b075d65f124e30dc50d456b7b807e5c1acd9d51ba7df51c
     restart: unless-stopped
+    logging: *logging
     environment:
       POSTGRES_DB: ${db_name:-drought}
-      POSTGRES_USER: ${db_user:-${db_uuser:-drought}}
+      POSTGRES_USER: ${db_user:-${db_user:-drought}}
       POSTGRES_PASSWORD: ${db_password:?Set db_password in the root .env}
     ports:
       - "127.0.0.1:${db_port:-5432}:5432"
@@ -20,34 +46,61 @@ services:
       interval: 5s
       timeout: 5s
       retries: 30
+      start_period: 20s
     shm_size: 256mb
+
   ingest:
-    image: ai-drought-ingestion:local
-    build:
-      context: .
-      dockerfile: docker/Dockerfile
-      target: ingestion
-    restart: "no"
+    <<: *ingestion
+    environment: *database-environment
+    depends_on:
+      db:
+        condition: service_healthy
+    command: [python, scripts/bootstrap_database.py, --skip-gap-download]
+
+  gap-fill:
+    <<: *ingestion
     environment:
-      # Container networking always uses the Compose service, regardless of host .env settings.
-      DATABASE_URL: ""
-      DB_HOST: db
-      DB_PORT: "5432"
-      DB_NAME: ${db_name:-drought}
-      DB_USER: ${db_user:-${db_uuser:-drought}}
-      DB_PASSWORD: ${db_password:?Set db_password in the root .env}
+      <<: *database-environment
       HCDP_API: ${HCDP_API:-${HCDP_API_TOKEN:-}}
       HCDP_INTERVAL_SECONDS: ${HCDP_INTERVAL_SECONDS:-300}
       HCDP_INTERVAL_OVERRIDES: ${HCDP_INTERVAL_OVERRIDES:-}
       HCDP_MIN_COMPLETENESS: ${HCDP_MIN_COMPLETENESS:-95}
       HCDP_TIMEOUT_SECONDS: ${HCDP_TIMEOUT_SECONDS:-45}
       HCDP_RETRIES: ${HCDP_RETRIES:-3}
-    volumes:
-      - ./database/sources:/app/database/sources:ro
-      - ./outputs/ingestion:/app/outputs/ingestion
     depends_on:
       db:
         condition: service_healthy
-    command: [python, scripts/bootstrap_database.py]
+      ingest:
+        condition: service_completed_successfully
+    command: [python, scripts/download_gap_data.py]
+
+  pgadmin:
+    image: dpage/pgadmin4:9.19.0
+    restart: unless-stopped
+    logging: *logging
+    environment:
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_DEFAULT_EMAIL:-admin@example.com}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_DEFAULT_PASSWORD:?Set PGADMIN_DEFAULT_PASSWORD in .env}
+      PGADMIN_DISABLE_POSTFIX: "1"
+      PGADMIN_SERVER_JSON_FILE: /tmp/servers.json
+      DB_NAME: ${db_name:-drought}
+      DB_USER: ${db_user:-${db_user:-drought}}
+    entrypoint: [/venv/bin/python3, /bootstrap/pgadmin_entrypoint.py]
+    ports:
+      - "127.0.0.1:${PGADMIN_PORT:-5050}:80"
+    volumes:
+      - pgadmin_data:/var/lib/pgadmin
+      - ./docker/pgadmin_entrypoint.py:/bootstrap/pgadmin_entrypoint.py:ro
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, /venv/bin/python3, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:80/misc/ping', timeout=3).close()"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
 volumes:
   postgres_data:
+  pgadmin_data:

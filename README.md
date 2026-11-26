@@ -18,16 +18,18 @@ The visualization agent uses MCP to look up stations and variables, retrieve obs
 
 You need Python 3.14, [uv](https://docs.astral.sh/uv/), a populated PostgreSQL database, and a supported model provider. To create a local TimescaleDB database and import the supplied historical CSVs, follow the [database setup and gap-download instructions](docs/database-ingestion.md). The ingestion scripts use the application's existing [table definitions](src/ai_drought_agent/app/database/models.py).
 
-With Docker running, set `db_password` and `HCDP_API` in `.env`, then start the
-database and historical/API initialization from the repository root:
+With Docker running, set `db_password`, `HCDP_API`, and `PGADMIN_DEFAULT_PASSWORD`
+in `.env`, then start the database, pgAdmin and data initialization from the root:
 
 ```sh
 docker compose up -d --build
-docker compose logs -f ingest
+docker compose logs -f ingest gap-fill
 ```
 
-The database remains live after the initialization worker finishes. Run
-`docker compose ps -a` to inspect database health and the worker's exit status.
+PostgreSQL and [pgAdmin](http://localhost:5050) remain live after the import and gap
+jobs finish. Run `docker compose ps -a` to inspect health and job exit statuses.
+pgAdmin uses `PGADMIN_DEFAULT_EMAIL` / `PGADMIN_DEFAULT_PASSWORD` for its web login;
+the saved **Drought Database** connection uses your `db_user` / `db_password`.
 
 From the repository root, install the locked dependencies and copy the environment template:
 

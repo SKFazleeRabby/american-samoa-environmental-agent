@@ -1,8 +1,6 @@
 **
 !docker/
-!docker/Dockerfile
-!docker/initdb/
-!docker/initdb/010-timescaledb.sql
+!docker/ingestion.Dockerfile
 !scripts/
 !scripts/ingestion_common.py
 !scripts/create_tables.py

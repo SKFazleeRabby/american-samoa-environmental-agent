@@ -22,6 +22,9 @@ db_password=choose-a-password
 db_host=localhost
 db_port=5432
 HCDP_API=your-hcdp-bearer-token
+PGADMIN_DEFAULT_EMAIL=admin@example.com
+PGADMIN_DEFAULT_PASSWORD=choose-a-separate-admin-password
+PGADMIN_PORT=5050
 ```
 
 `db_uuser` is accepted if `db_user` is absent. Keep `.env` private. Quote values
@@ -33,16 +36,24 @@ uppercase `DB_*` keys, with uppercase taking precedence.
 docker compose up -d --build
 ```
 
-The multi-target `docker/Dockerfile` uses the upstream
-`timescale/timescaledb:latest-pg17` database image and a separate `python:3.14-slim`
-ingestion image. PostgreSQL and TimescaleDB come preinstalled in the database
-image; they are not Python dependencies. The worker installs only its three
-pinned Python libraries with the upstream uv image, without `requirements.txt`.
+The root `compose.yaml` is the only deployment configuration:
+
+| Service | Purpose | Lifecycle |
+| --- | --- | --- |
+| `db` | Upstream PostgreSQL 17 + TimescaleDB image | Stays running; persistent database volume |
+| `ingest` | Create/migrate tables and import historical CSVs | Runs once after database health succeeds |
+| `gap-fill` | Download and insert missing HCDP days | Runs once after a successful import |
+| `pgadmin` | Upstream pgAdmin 4 image, with the database registered | Stays running; persistent pgAdmin volume |
+
+Only the Python jobs need a custom image, `docker/ingestion.Dockerfile`. Database
+and pgAdmin images are pulled directly; no database software is built or installed
+with Python dependencies. Both jobs reuse the same worker image. Removed the
+duplicate Compose file, Python Docker launcher, and redundant extension-init SQL.
 
 At runtime, the database entrypoint creates the database/user from `POSTGRES_*`.
-Compose waits for database health, then starts the one-shot ingestion service.
-The worker creates/migrates tables, converts observations to a hypertable,
-imports daily history, and downloads missing HCDP weather days. Schema/data/API
+Compose waits for database health, then starts pgAdmin and the one-shot importer.
+The importer creates/migrates tables, converts observations to a hypertable,
+and imports daily history. The separate gap job then downloads missing HCDP days. Schema/data/API
 work is performed at container startup, not during `docker build`.
 A named volume retains the
 database across restarts. Data files are mounted read-only and are never included
@@ -51,18 +62,18 @@ in the image; `.env` is excluded from the build context.
 Inspect initialization and gap-download progress and its exit status:
 
 ```powershell
-docker compose logs -f ingest
+docker compose logs -f ingest gap-fill
 docker compose ps -a
 ```
 
-The database stays running when the worker exits. A missing token or an API
-failure fails the worker, while a committed historical import remains available.
-The Python convenience runner waits for initialization to finish and returns its
-exit code. It also supports a chosen date range or a CSV-only run:
+The database and pgAdmin stay running after the jobs exit. If HCDP is unavailable
+or its token is missing, only `gap-fill` fails; the historical import remains
+available. If the historical import fails, gap filling does not start.
+
+For database, historical import and pgAdmin without API downloading:
 
 ```powershell
-python docker/run.py --start 2026-08-01 --end 2026-08-31
-python docker/run.py --skip-gap-download
+docker compose up -d --build db ingest pgadmin
 ```
 
 Inspect or stop the service without removing its data:
@@ -73,15 +84,52 @@ docker compose down
 ```
 
 Changing database initialization credentials in `.env` does not change an existing
-volume's PostgreSQL credentials. The database image is defined in Dockerfile,
-not `.env`. For a fixed deployment, pin the `FROM` image to a tested tag/digest.
-The extension init SQL runs only on a fresh volume; the Python schema migration
-runs whenever the worker is invoked, including on existing volumes. To explicitly
-rerun the pipeline after a completed worker:
+volume's PostgreSQL credentials. Database images are defined in `compose.yaml`,
+not `.env`. The PostgreSQL 17 image is pinned to the exact digest verified during
+this deployment, and pgAdmin is pinned to version 9.19.0. Database upgrades are
+explicit image changes. The upstream database entrypoint enables TimescaleDB on
+a fresh database; the Python schema job also ensures the extension exists and
+applies the additive migration on subsequent invocations. To explicitly rerun the jobs:
 
 ```powershell
 docker compose run --rm ingest
+docker compose run --rm --no-deps gap-fill
 ```
+
+To fill a specific range without reimporting history:
+
+```powershell
+docker compose run --rm --no-deps gap-fill python scripts/download_gap_data.py --start 2026-08-01 --end 2026-08-31 --max-requests 100
+```
+
+## pgAdmin
+
+Open [pgAdmin](http://localhost:5050), or the port set by `PGADMIN_PORT`. Sign in
+with `PGADMIN_DEFAULT_EMAIL` and `PGADMIN_DEFAULT_PASSWORD` from `.env`. These are
+the web login credentials, separate from the PostgreSQL credentials.
+
+Expand **Servers → Drought Database** and enter `db_password` when prompted. The
+saved connection already uses Compose hostname `db`, port `5432`, and your
+configured `db_name` / `db_user`. The small pgAdmin entrypoint generates its server
+definition with JSON serialization, including names containing quotes or special
+characters; it does not include the database password. pgAdmin imports this
+definition when its own configuration database is first created. On an existing
+pgAdmin volume, edit the saved server if database names or usernames change.
+
+Both ports bind to loopback on the Docker host. For a DigitalOcean Droplet, use
+an SSH tunnel from your computer and open the same local pgAdmin URL:
+
+```sh
+ssh -L 5050:127.0.0.1:5050 your-user@your-droplet
+```
+
+The existing `postgres_data` volume name and Compose project name are preserved.
+`pgadmin_data` stores pgAdmin users and saved connections. `docker compose down`
+retains both volumes. Initial pgAdmin credentials initialize its persistent user
+account; change an existing account's password in pgAdmin rather than changing
+the environment variable alone. Container logs rotate at 10 MB, three files per
+service. PostgreSQL and pgAdmin have health checks; successful one-shot jobs show
+`Exited (0)` in `docker compose ps -a`.
 
 ## Run individual Python scripts
 
@@ -175,7 +223,7 @@ their data; they are no longer mapped or used by the application.
 ## Verification
 
 ```powershell
-uv run pytest tests/test_ingestion.py -q
+uv run pytest tests/test_database_deployment.py tests/test_ingestion.py -q
 ```
 
 After a live import, check row counts and the hypertable with your SQL client:
@@ -189,4 +237,6 @@ SELECT ingestion_source, count(*) FROM observations GROUP BY ingestion_source;
 ```
 
 API reference: [HCDP Swagger documentation](https://hcdp.github.io/hcdp_api_docs/).
-Container reference: [TimescaleDB Docker image](https://github.com/timescale/timescaledb-docker).
+Container references: [TimescaleDB Docker image](https://github.com/timescale/timescaledb-docker),
+[pgAdmin deployment](https://www.pgadmin.org/docs/pgadmin4/latest/container_deployment.html),
+and [Compose startup order](https://docs.docker.com/compose/how-tos/startup-order/).

@@ -1,11 +1,6 @@
-# PostgreSQL and TimescaleDB are supplied together by the upstream database image.
-# Database creation is performed by its entrypoint at runtime using POSTGRES_*.
-FROM timescale/timescaledb:latest-pg17 AS database
-COPY docker/initdb/010-timescaledb.sql /docker-entrypoint-initdb.d/010-timescaledb.sql
-
-# Separate one-shot worker: Python dependencies are not database installations.
+# Only the ingestion worker needs a custom image; infrastructure images are in compose.yaml.
 FROM ghcr.io/astral-sh/uv:0.12.19 AS uv
-FROM python:3.14-slim AS ingestion
+FROM python:3.14-slim
 COPY --from=uv /uv /usr/local/bin/uv
 WORKDIR /app
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/app/src

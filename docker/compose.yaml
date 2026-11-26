@@ -1,3 +1,0 @@
-# Compatibility entry point; the standard configuration lives at the repository root.
-include:
-  - ../compose.yaml
