@@ -1,5 +1,6 @@
-from pydantic import Field, SecretStr
+from pydantic import AliasChoices, Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from ai_drought_agent.app.database.configuration import connection_url
 
 
 class Settings(BaseSettings):
@@ -21,7 +22,13 @@ class Settings(BaseSettings):
     judge_effort: str = "medium"
     research_effort: str = "high"
     brave_search_api_key: SecretStr = SecretStr("")
-    database_url: str
+    database_url: str = ''
+    db_name: str = 'drought'
+    db_user: str = Field(default='drought', validation_alias=AliasChoices('db_user', 'db_uuser'))
+    db_password: SecretStr = SecretStr('')
+    db_host: str = 'localhost'
+    db_port: int = Field(default=5432, ge=1, le=65535)
+    database_connect_timeout_seconds: int = Field(default=5, ge=1, le=60)
     max_agent_steps: int = 15
     max_retries: int = 2
     max_rows: int = 10000
@@ -38,6 +45,13 @@ class Settings(BaseSettings):
         env_file=".env",
         env_file_encoding="utf-8", extra="ignore"
     )
+
+    @model_validator(mode='after')
+    def resolve_database(self):
+        self.database_url = connection_url(self.database_url, name=self.db_name, user=self.db_user,
+            password=self.db_password.get_secret_value(), host=self.db_host,
+            port=self.db_port).render_as_string(hide_password=False)
+        return self
 
 
 settings = Settings()

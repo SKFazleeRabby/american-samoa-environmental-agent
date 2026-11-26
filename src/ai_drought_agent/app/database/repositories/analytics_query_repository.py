@@ -20,7 +20,7 @@ class AnalyticsQueryRepository:
             ).where(
                 Station.code.in_(station_codes), Variable.code == variable_code,
                 Observation.observed_at >= start, Observation.observed_at < end,
-                Observation.quality_flag != "invalid"
+                Observation.usable()
             ).group_by(
                 Station.code, Variable.code, Variable.unit
             ).order_by(Station.code)
@@ -36,7 +36,7 @@ class AnalyticsQueryRepository:
                 .join(Variable, Observation.variable_id == Variable.id)
                 .where(Station.code == station_code, Variable.code == variable_code,
                     Observation.observed_at >= start, Observation.observed_at < end,
-                    Observation.quality_flag != "invalid"))
+                    Observation.usable()))
 
         with database.session() as session:
             minimum, maximum, count = session.execute(stmt).one()
@@ -61,7 +61,7 @@ class AnalyticsQueryRepository:
             .where(
                 Station.code.in_(station_codes), Variable.code == variable_code,
                 Observation.observed_at >= start, Observation.observed_at < end,
-                Observation.quality_flag != "invalid",
+                Observation.usable(),
             )
             .order_by(Station.code, day, Observation.observed_at)
         )

@@ -1,0 +1,53 @@
+name: drought-database
+services:
+  db:
+    image: ai-drought-database:local
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      target: database
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${db_name:-drought}
+      POSTGRES_USER: ${db_user:-${db_uuser:-drought}}
+      POSTGRES_PASSWORD: ${db_password:?Set db_password in the root .env}
+    ports:
+      - "127.0.0.1:${db_port:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    shm_size: 256mb
+  ingest:
+    image: ai-drought-ingestion:local
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      target: ingestion
+    restart: "no"
+    environment:
+      # Container networking always uses the Compose service, regardless of host .env settings.
+      DATABASE_URL: ""
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_NAME: ${db_name:-drought}
+      DB_USER: ${db_user:-${db_uuser:-drought}}
+      DB_PASSWORD: ${db_password:?Set db_password in the root .env}
+      HCDP_API: ${HCDP_API:-${HCDP_API_TOKEN:-}}
+      HCDP_INTERVAL_SECONDS: ${HCDP_INTERVAL_SECONDS:-300}
+      HCDP_INTERVAL_OVERRIDES: ${HCDP_INTERVAL_OVERRIDES:-}
+      HCDP_MIN_COMPLETENESS: ${HCDP_MIN_COMPLETENESS:-95}
+      HCDP_TIMEOUT_SECONDS: ${HCDP_TIMEOUT_SECONDS:-45}
+      HCDP_RETRIES: ${HCDP_RETRIES:-3}
+    volumes:
+      - ./database/sources:/app/database/sources:ro
+      - ./outputs/ingestion:/app/outputs/ingestion
+    depends_on:
+      db:
+        condition: service_healthy
+    command: [python, scripts/bootstrap_database.py]
+volumes:
+  postgres_data:

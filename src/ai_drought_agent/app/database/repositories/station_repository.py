@@ -24,7 +24,7 @@ class StationRepository:
 
     def get_by_code(self, code:str) -> Station | None:
         with database.session() as session:
-            return session.scalars(
+            return session.scalar(
                 select(Station).where(Station.code==code)
             )
 

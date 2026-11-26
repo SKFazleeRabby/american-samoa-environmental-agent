@@ -1,5 +1,5 @@
 from datetime import date, datetime
-from sqlalchemy import BigInteger, Boolean, Date, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import BigInteger, Boolean, CheckConstraint, Date, DateTime, Float, ForeignKey, Index, Integer, String, Text, UniqueConstraint, and_
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
@@ -13,6 +13,7 @@ class Station(Base):
     code: Mapped[str] = mapped_column(String(100), unique=True, nullable=False)
     name: Mapped[str] = mapped_column(String(255),nullable=False)
     external_id: Mapped[str | None] = mapped_column(String(255))
+    source_network: Mapped[str | None] = mapped_column(String(100))
     operator: Mapped[str | None] = mapped_column(String(255))
     latitude: Mapped[float | None] = mapped_column(Float)
     longitude: Mapped[float | None] = mapped_column(Float)
@@ -32,6 +33,9 @@ class Variable(Base):
     unit: Mapped[str] = mapped_column(String(100), nullable=False)
     description: Mapped[str | None] = mapped_column(Text)
     synoptic_code: Mapped[str | None] = mapped_column(String(100))
+    mesonet_code: Mapped[str | None] = mapped_column(String(100))
+    category: Mapped[str | None] = mapped_column(String(50))
+    network: Mapped[str | None] = mapped_column(String(100))
     aggregation: Mapped[str | None] = mapped_column(String(20))
     observations: Mapped[list["Observation"]] = relationship(back_populates="variable")
     sources: Mapped[list["Source"]] = relationship(back_populates="variable")
@@ -61,7 +65,6 @@ class User(Base):
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     uploads: Mapped[list["Upload"]] = relationship(back_populates="user")
-    api_keys: Mapped[list["ApiKey"]] = relationship(back_populates="user")
 
 
 class Upload(Base):
@@ -79,29 +82,30 @@ class Upload(Base):
     observations: Mapped[list["Observation"]] = relationship(back_populates="upload")
 
 
-class ApiKey(Base):
-    __tablename__ = "api_keys"
-    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
-    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False)
-    key_prefix: Mapped[str] = mapped_column(String(100), nullable=False)
-    key_hash: Mapped[str] = mapped_column(Text, nullable=False, unique=True)
-    scopes: Mapped[str] = mapped_column(Text, nullable=False, default="read")
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
-    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    user: Mapped["User"] = relationship(back_populates="api_keys")
-
-
 class Observation(Base):
     __tablename__ = "observations"
+    __table_args__ = (
+        CheckConstraint("completeness_pct BETWEEN 0 AND 100", name="observations_completeness_range"),
+        CheckConstraint("interval_seconds >= 0", name="observations_interval_nonnegative"),
+        Index("observations_local_day_idx", "station_id", "variable_id", "local_date", "interval_seconds"),
+    )
     station_id: Mapped[int] = mapped_column(ForeignKey("stations.id"), primary_key=True)
     variable_id: Mapped[int] = mapped_column(ForeignKey("variables.id"), primary_key=True)
     interval_seconds: Mapped[int] = mapped_column(Integer, primary_key=True, default=0)
     observed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), primary_key=True)
     local_date: Mapped[date | None] = mapped_column(Date)
-    value: Mapped[float] = mapped_column(Float, nullable=False)
+    # A missing historical reading is different from a measured zero.
+    value: Mapped[float | None] = mapped_column(Float, nullable=True)
+    completeness_pct: Mapped[float | None] = mapped_column(Float)
+    ingestion_source: Mapped[str | None] = mapped_column(String(100))
     quality_flag: Mapped[str] = mapped_column(String(50), nullable=False, default="unreviewed")
     upload_id: Mapped[int | None] = mapped_column(ForeignKey("uploads.id"))
     station: Mapped["Station"] = relationship(back_populates="observations")
     variable: Mapped["Variable"] = relationship(back_populates="observations")
     upload: Mapped["Upload | None"] = relationship(back_populates="observations")
+
+    @classmethod
+    def usable(cls):
+        """One predicate for analytical queries; NULL placeholders are not observations."""
+        return and_(cls.value.is_not(None), cls.value > float('-inf'), cls.value < float('inf'),
+                    cls.quality_flag.not_in(('invalid', 'missing')))

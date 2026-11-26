@@ -13,7 +13,7 @@ def _daily_observations(columns, variable_code: str):
             Variable.code == variable_code,
             Observation.interval_seconds == 86400,
             Observation.local_date.is_not(None),
-            Observation.quality_flag != "invalid",
+            Observation.usable(),
         )
     )
 
@@ -27,6 +27,7 @@ class ObservationRepository:
                 Station.code.label("station_code"), Variable.code.label("variable_code"), Variable.unit,
                 Observation.local_date, Observation.observed_at, Observation.value,
                 Observation.interval_seconds, Observation.quality_flag,
+                Observation.completeness_pct, Observation.ingestion_source,
                 func.row_number().over(
                     partition_by=Station.code,
                     order_by=(Observation.observed_at, Observation.interval_seconds),
@@ -38,7 +39,7 @@ class ObservationRepository:
             .where(
                 Station.code.in_(station_codes), Variable.code == variable_code,
                 Observation.observed_at >= start, Observation.observed_at < end,
-                Observation.quality_flag != "invalid",
+                Observation.usable(),
             ).subquery()
         )
         stmt = select(ranked).where(ranked.c.sample_row <= per_station_limit).order_by(
@@ -59,7 +60,7 @@ class ObservationRepository:
             .select_from(Observation)
             .join(Station, Observation.station_id == Station.id)
             .join(Variable, Observation.variable_id == Variable.id)
-            .where(Observation.local_date.is_not(None), Observation.quality_flag != "invalid")
+            .where(Observation.local_date.is_not(None), Observation.usable())
             .group_by(Station.code, Variable.code, Variable.unit, Observation.interval_seconds, year)
             .order_by(Station.code, Variable.code, Observation.interval_seconds, year)
         )
@@ -102,7 +103,7 @@ class ObservationRepository:
             .join(Variable, Observation.variable_id == Variable.id)
             .where(
                 Station.code == station_code, Variable.code == variable_code,
-                Observation.quality_flag != "invalid",
+                Observation.usable(),
             )
             .order_by(Observation.observed_at.desc())
             .limit(1)
@@ -117,7 +118,8 @@ class ObservationRepository:
     ) -> list[dict]:
         stmt = select(
             Observation.observed_at, Observation.local_date, Observation.interval_seconds, 
-            Observation.value, Observation.quality_flag, Station.code.label("station_code"), 
+            Observation.value, Observation.quality_flag, Observation.completeness_pct,
+            Observation.ingestion_source, Station.code.label("station_code"),
             Variable.code.label("variable_code"), Variable.unit.label("unit")
         ).join(
             Station, Observation.station_id == Station.id
@@ -131,7 +133,7 @@ class ObservationRepository:
         if interval_seconds is not None:
             stmt = stmt.where(Observation.interval_seconds == interval_seconds)
         if valid_only:
-            stmt = stmt.where(Observation.quality_flag != "invalid")
+            stmt = stmt.where(Observation.usable())
         stmt = stmt.order_by(Observation.observed_at, Observation.interval_seconds).limit(limit)
         
         with database.session() as session:

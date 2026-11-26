@@ -16,7 +16,18 @@ The visualization agent uses MCP to look up stations and variables, retrieve obs
 
 ## Set up locally
 
-You need Python 3.14, [uv](https://docs.astral.sh/uv/), access to a populated PostgreSQL database, and a supported model provider. The repository contains SQLAlchemy table definitions in [`models.py`](src/ai_drought_agent/app/database/models.py). Supply a database with the matching `stations`, `variables`, `observations`, and related metadata tables before running data queries. Station observations and an ingestion pipeline are outside the scope of this repository.
+You need Python 3.14, [uv](https://docs.astral.sh/uv/), a populated PostgreSQL database, and a supported model provider. To create a local TimescaleDB database and import the supplied historical CSVs, follow the [database setup and gap-download instructions](docs/database-ingestion.md). The ingestion scripts use the application's existing [table definitions](src/ai_drought_agent/app/database/models.py).
+
+With Docker running, set `db_password` and `HCDP_API` in `.env`, then start the
+database and historical/API initialization from the repository root:
+
+```sh
+docker compose up -d --build
+docker compose logs -f ingest
+```
+
+The database remains live after the initialization worker finishes. Run
+`docker compose ps -a` to inspect database health and the worker's exit status.
 
 From the repository root, install the locked dependencies and copy the environment template:
 
@@ -29,7 +40,7 @@ On macOS or Linux, use `cp .env.example .env` for the second command. Edit `.env
 
 | Setting | Value |
 | --- | --- |
-| `DATABASE_URL` | PostgreSQL connection URL for the loaded database. Use a bare `postgresql://` URL if you also intend to run the direct psycopg connection test. |
+| `DATABASE_URL` or `db_*` | Supply a PostgreSQL URL, or leave it blank and set `db_name`, `db_user`, `db_password`, `db_host`, and `db_port`. The application and ingestion scripts share these settings. |
 | `MODEL_PROVIDER` | Use `jetstream` for the Jetstream endpoint or a LangChain provider identifier such as `openai`. |
 | `LOW_MODEL`, `MEDIUM_MODEL`, `HIGH_MODEL` | Model IDs available from the selected provider. The visualization workflow uses the medium model and requires structured output support. |
 | Provider credentials | For Jetstream, fill in `JETSTREAM_API`. For other providers, configure the credential expected by the provider integration in your shell, such as `OPENAI_API_KEY`. |

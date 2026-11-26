@@ -14,6 +14,7 @@ wheels/
 
 # Generated RAG reports and evaluation artifacts
 .rag/
+outputs/ingestion/
 
 # Downloaded corpus contents stay local; track the reference inventory separately.
 knowledge_base/referenced_papers/*.pdf
