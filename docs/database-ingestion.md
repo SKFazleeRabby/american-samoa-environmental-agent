@@ -66,6 +66,19 @@ docker compose logs -f ingest gap-fill
 docker compose ps -a
 ```
 
+Gap-fill logs include timestamped source numbers, station/variable/date, the gap
+number within that series, HTTP attempts and retry delays, returned record counts,
+completeness, committed inserts, insufficient-data skips, per-source summaries,
+and final totals. A request-start line appears before the network call, so a slow
+request is visible along with its timeout. Credentials are omitted from logs.
+
+`outputs/ingestion/gap-report.json` is updated atomically before each request and
+after each outcome. While active it has `status: running`, `phase`, `current`,
+`updated_utc`, elapsed time, and cumulative/per-source counters. `remaining` covers
+gaps discovered in sources scanned so far; it does not include unscanned sources.
+After completion, the phase becomes `finished`. These snapshots are monitoring
+information; restarting still discovers gaps from the committed database values.
+
 The database and pgAdmin stay running after the jobs exit. If HCDP is unavailable
 or its token is missing, only `gap-fill` fails; the historical import remains
 available. If the historical import fails, gap filling does not start.

@@ -270,3 +270,56 @@ def test_bootstrap_downloads_after_import_by_default(monkeypatch):
     monkeypatch.setattr(sys, 'argv', ['bootstrap_database.py', '--skip-gap-download'])
     assert bootstrap_database.main() == 0
     assert calls == ['schema', 'import']
+
+
+def test_live_report_and_logs_cover_commits_insufficient_data_and_failure(tmp_path, caplog):
+    import logging
+    report = tmp_path / 'progress.json'
+    connection = MagicMock()
+    connection.__enter__.return_value.execute.return_value.rowcount = 1
+    source = dict(station_code='Aasu Uh', station_id=1, variable_id=2,
+                  variable_code='precipitation', source_station_code='1312',
+                  source_variable_code='RF_1_Tot300s', aggregation='sum')
+    snapshots = []
+
+    def fetch(station, variable, day):
+        snapshots.append(json.loads(report.read_text()))
+        assert snapshots[-1]['status'] == 'running'
+        assert snapshots[-1]['phase'] == 'downloading'
+        assert snapshots[-1]['current']['date'] == str(day)
+        if day == DAY:
+            return readings()
+        if day == DAY + timedelta(days=1):
+            assert snapshots[-1]['inserted'] == 1  # First day's committed snapshot is already available.
+            return []
+        raise RuntimeError('test connection failure')
+
+    caplog.set_level(logging.INFO, logger='download_gap_data')
+    with patch('download_gap_data.configure'), \
+         patch('download_gap_data.setting', side_effect=lambda name, default='': 'token' if name == 'HCDP_API' else default), \
+         patch('download_gap_data.connect', return_value=connection), \
+         patch('download_gap_data.source_rows', return_value=[source]), \
+         patch('download_gap_data.missing_days', return_value=[DAY + timedelta(days=n) for n in range(3)]), \
+         patch.object(HCDPClient, 'fetch', side_effect=fetch), patch('download_gap_data.time.sleep'):
+        assert download_gaps(['--start', '2026-08-01', '--end', '2026-08-03', '--report', str(report)]) == 1
+    result = json.loads(report.read_text())
+    assert result['status'] == 'partial_failure' and result['phase'] == 'finished'
+    assert result['processed'] == 3 and result['inserted'] == 1 and result['insufficient'] == 1
+    assert result['remaining'] == 2 and result['current'] is None
+    assert result['sources'][0]['failed'] == 1
+    for message in ('gaps=3', 'gap=1/3', 'Committed', 'empty response', 'Source failed', 'Gap fill finished'):
+        assert message in caplog.text
+    assert not list(tmp_path.glob('*.tmp'))
+
+
+def test_retry_logs_and_final_errors_redact_token(caplog):
+    import logging
+    from urllib.error import URLError
+    caplog.set_level(logging.INFO, logger='download_gap_data')
+    with patch('download_gap_data.urlopen', side_effect=URLError('TLS error secret-token')), \
+         patch('download_gap_data.time.sleep'):
+        with pytest.raises(RuntimeError) as caught:
+            HCDPClient('secret-token', retries=1).fetch('1312', 'RF_1_Tot300s', DAY)
+    assert 'retry_in=1.0s' in caplog.text and 'attempt=2/2' in caplog.text
+    assert 'secret-token' not in caplog.text and 'secret-token' not in str(caught.value)
+    assert '[REDACTED]' in caplog.text and 'TLS error' in str(caught.value)

@@ -11,6 +11,7 @@ import json
 import logging
 import math
 from pathlib import Path
+import tempfile
 import time
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
@@ -21,6 +22,25 @@ from ingestion_common import ROOT, OBSERVATION_FILL, configure, connect, number,
 LOCAL = timezone(timedelta(hours=-11))
 UTC = timezone.utc
 ENDPOINT = 'https://api.hcdp.ikewai.org/mesonet/db/measurements'
+logger = logging.getLogger(__name__)
+
+
+def save_report(path, report, started):
+    """Publish a complete snapshot so readers never see a partially written JSON file."""
+    report['updated_utc'] = datetime.now(UTC).isoformat()
+    report['elapsed_seconds'] = round(time.monotonic() - started, 1)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile(mode='w', encoding='utf-8', dir=path.parent,
+                                         suffix='.tmp', delete=False) as handle:
+            temporary = Path(handle.name)
+            json.dump(report, handle, indent=2)
+            handle.write('\n')
+        temporary.replace(path)
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
 
 
 def utc_bounds(day):
@@ -74,6 +94,9 @@ class HCDPClient:
                           headers={'Authorization': 'Bearer ' + self.token,
                                    'Accept': 'application/json', 'User-Agent': 'ASDroughtIngestion/1.0'})
         for attempt in range(self.retries + 1):
+            attempt_started = time.monotonic()
+            logger.info('HCDP station=%s variable=%s date=%s attempt=%d/%d timeout=%.1fs',
+                        station_id, variable_code, day, attempt + 1, self.retries + 1, self.timeout)
             try:
                 with urlopen(request, timeout=self.timeout) as response:
                     payload = json.load(response)
@@ -83,16 +106,27 @@ class HCDPClient:
                     raise ValueError('HCDP returned an unexpected JSON schema')
                 if len(payload) >= 10000:
                     raise ValueError('HCDP record limit reached; refusing potentially truncated data')
+                logger.info('HCDP response station=%s variable=%s date=%s records=%d elapsed=%.1fs',
+                            station_id, variable_code, day, len(payload), time.monotonic() - attempt_started)
                 return payload
             except HTTPError as exc:
                 if exc.code not in {429, 500, 502, 503, 504} or attempt == self.retries:
                     raise RuntimeError(f'HCDP HTTP {exc.code}') from None
                 retry_after = exc.headers.get('Retry-After', '')
                 wait = min(float(retry_after), 60) if retry_after.isdigit() else min(2 ** attempt, 30)
-            except (URLError, TimeoutError, OSError):
+                detail = f'HTTP {exc.code}'
+            except (URLError, TimeoutError, OSError) as exc:
+                reason = exc.reason if isinstance(exc, URLError) else exc
+                detail = f'{type(reason).__name__}: {reason}'
+                if self.token:
+                    detail = detail.replace(self.token, '[REDACTED]')
+                detail = detail.replace('\n', ' ')[:240]
                 if attempt == self.retries:
-                    raise RuntimeError('HCDP connection failed after retries') from None
+                    raise RuntimeError(f'HCDP connection failed after retries ({detail})') from None
                 wait = min(2 ** attempt, 30)
+            logger.warning('HCDP retry station=%s variable=%s date=%s attempt=%d/%d error=%s '
+                           'elapsed=%.1fs retry_in=%.1fs', station_id, variable_code, day,
+                           attempt + 1, self.retries + 1, detail, time.monotonic() - attempt_started, wait)
             time.sleep(wait)
         raise RuntimeError('No response from HCDP')
 
@@ -133,7 +167,8 @@ def main(argv=None):
     parser.add_argument('--report', type=Path, default=ROOT / 'outputs/ingestion/gap-report.json')
     args = parser.parse_args(argv)
     configure(args.env_file)
-    logging.basicConfig(level=logging.INFO, format='%(levelname)s: %(message)s')
+    logging.basicConfig(level=logging.INFO, format='%(asctime)s %(levelname)s %(message)s',
+                        datefmt='%Y-%m-%dT%H:%M:%S%z')
     yesterday = datetime.now(LOCAL).date() - timedelta(days=1)
     end = args.end or yesterday
     if end > yesterday or (args.start and args.start > end) or args.max_requests < 0:
@@ -153,11 +188,20 @@ def main(argv=None):
     if not args.dry_run and not token:
         parser.error('Set HCDP_API in .env, or use --dry-run')
     client = HCDPClient(token, timeout, retries)
+    started = time.monotonic()
     report = dict(generated_utc=datetime.now(UTC).isoformat(), timezone='Pacific/Pago_Pago',
                   dry_run=args.dry_run, requested=0, inserted=0, insufficient=0, remaining=0,
-                  sources=[], skipped=[], errors=[])
+                  processed=0, unchanged=0, completed_sources=0, current=None,
+                  status='running', phase='scanning', sources=[], skipped=[], errors=[],
+                  remaining_scope='Discovered source gaps; sources not scanned yet are excluded')
+    save_report(args.report, report, started)
+    logger.info('Gap fill started start=%s end=%s dry_run=%s max_requests=%s '
+                'minimum_completeness=%.1f%% report=%s', args.start or 'earliest stored day per series',
+                end, args.dry_run, args.max_requests or 'unlimited', minimum, args.report)
     with connect() as conn:
         sources = source_rows(conn, args.stations, args.variables)
+        report['source_count'] = len(sources)
+        logger.info('Selected %d station-variable sources; scanning gaps oldest first', len(sources))
         mapped_stations = {s['station_code'] for s in sources}
         if args.stations and set(args.stations) - mapped_stations:
             parser.error('Requested station has no active HCDP mapping: ' + ', '.join(set(args.stations) - mapped_stations))
@@ -166,7 +210,14 @@ def main(argv=None):
         for row in conn.execute("SELECT code FROM stations WHERE status='active' AND category='weather'"):
             if row['code'] not in mapped_stations and not args.stations:
                 report['skipped'].append(dict(station=row['code'], reason='No selected active HCDP Mesonet mapping'))
-        for source in sources:
+                logger.info('Skipped station=%s: no selected active HCDP Mesonet mapping', row['code'])
+        for source_index, source in enumerate(sources, 1):
+            report['phase'] = 'scanning'
+            report['current'] = dict(station=source['station_code'], variable=source['variable_code'],
+                                     source_index=source_index, date=None)
+            save_report(args.report, report, started)
+            logger.info('Source %d/%d station=%s variable=%s: scanning missing daily values',
+                        source_index, len(sources), source['station_code'], source['variable_code'])
             start = args.start
             if start is None:
                 start = conn.execute('''SELECT min(local_date) AS first FROM observations
@@ -175,26 +226,55 @@ def main(argv=None):
             if start is None:
                 report['skipped'].append(dict(station=source['station_code'], variable=source['variable_code'],
                                               reason='No daily history; supply --start to seed this variable'))
+                logger.info('Skipped station=%s variable=%s: no daily history; supply --start',
+                            source['station_code'], source['variable_code'])
+                report['completed_sources'] += 1
+                save_report(args.report, report, started)
                 continue
             gaps = missing_days(conn, source, start, end)
-            report['sources'].append(dict(station=source['station_code'], variable=source['variable_code'],
-                                           start=str(start), end=str(end), missing_days=len(gaps)))
+            summary = dict(station=source['station_code'], variable=source['variable_code'],
+                           start=str(start), end=str(end), missing_days=len(gaps),
+                           processed=0, inserted=0, insufficient=0, unchanged=0, failed=0)
+            report['sources'].append(summary)
             report['remaining'] += len(gaps)
+            logger.info('Source %d/%d station=%s variable=%s range=%s..%s gaps=%d',
+                        source_index, len(sources), source['station_code'], source['variable_code'],
+                        start, end, len(gaps))
+            save_report(args.report, report, started)
             if args.dry_run:
+                report['completed_sources'] += 1
                 continue
             cadence = overrides.get(source['source_variable_code'], interval)
             # Release read transaction before performing network IO.
             conn.commit()
-            for day in gaps:
+            for day_index, day in enumerate(gaps, 1):
                 if args.max_requests and report['requested'] >= args.max_requests:
+                    logger.info('Request limit %d reached; remaining gaps will be retried on the next run',
+                                args.max_requests)
                     break
                 report['requested'] += 1
+                report['phase'] = 'downloading'
+                report['current'].update(date=str(day), gap_index=day_index, source_gaps=len(gaps))
+                save_report(args.report, report, started)
+                day_started = time.monotonic()
+                logger.info('Downloading source=%d/%d station=%s variable=%s date=%s gap=%d/%d '
+                            'request=%d inserted=%d insufficient=%d errors=%d',
+                            source_index, len(sources), source['station_code'], source['variable_code'], day,
+                            day_index, len(gaps), report['requested'], report['inserted'],
+                            report['insufficient'], len(report['errors']))
                 try:
                     records = client.fetch(source['source_station_code'], source['source_variable_code'], day)
                     value, completeness = aggregate(records, source['source_station_code'],
                         source['source_variable_code'], day, cadence, source['aggregation'], minimum)
                     if value is None:
                         report['insufficient'] += 1
+                        summary['insufficient'] += 1
+                        report['phase'] = 'insufficient_data'
+                        logger.info('Unfilled station=%s variable=%s date=%s records=%d completeness=%.2f%% '
+                                    'required=%.2f%% reason=%s elapsed=%.1fs',
+                                    source['station_code'], source['variable_code'], day, len(records),
+                                    completeness, minimum, 'empty response' if not records else 'insufficient valid readings',
+                                    time.monotonic() - day_started)
                         continue
                     # Repair missing/invalid rows without replacing a usable measurement.
                     with conn.transaction():
@@ -202,17 +282,45 @@ def main(argv=None):
                             (source['station_id'], source['variable_id'], 86400, utc_bounds(day)[0],
                              day, value, 'unreviewed', completeness, 'hcdp_mesonet'))
                     report['inserted'] += cursor.rowcount
+                    summary['inserted'] += cursor.rowcount
+                    if cursor.rowcount == 0:
+                        report['unchanged'] += 1
+                        summary['unchanged'] += 1
                     report['remaining'] -= 1
+                    report['phase'] = 'committed' if cursor.rowcount else 'existing_value_preserved'
+                    logger.info('%s station=%s variable=%s date=%s value=%s completeness=%.2f%% '
+                                'elapsed=%.1fs total_inserted=%d',
+                                'Committed' if cursor.rowcount else 'Existing value preserved',
+                                source['station_code'], source['variable_code'], day, value,
+                                completeness, time.monotonic() - day_started, report['inserted'])
                 except (RuntimeError, ValueError, KeyError) as exc:
                     report['errors'].append(dict(station=source['station_code'], variable=source['variable_code'],
                                                  date=str(day), error=str(exc)))
-                    logging.error('%s/%s %s: %s', source['station_code'], source['variable_code'], day, exc)
+                    summary['failed'] += 1
+                    report['phase'] = 'source_failed'
+                    logger.error('Source failed station=%s variable=%s date=%s error=%s; '
+                                 'moving to the next source; unprocessed gaps remain for a future run',
+                                 source['station_code'], source['variable_code'], day, exc)
                     break  # Avoid repeating auth/schema failures for this source.
                 finally:
+                    report['processed'] += 1
+                    summary['processed'] += 1
+                    save_report(args.report, report, started)
                     time.sleep(0.25)
+            report['completed_sources'] += 1
+            logger.info('Source finished station=%s variable=%s processed=%d/%d inserted=%d '
+                        'insufficient=%d unchanged=%d failed=%d', summary['station'], summary['variable'],
+                        summary['processed'], len(gaps), summary['inserted'], summary['insufficient'],
+                        summary['unchanged'], summary['failed'])
+            save_report(args.report, report, started)
     report['status'] = 'partial_failure' if report['errors'] else ('gaps_remaining' if report['remaining'] else 'complete')
-    args.report.parent.mkdir(parents=True, exist_ok=True)
-    args.report.write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
+    report['phase'] = 'finished'
+    report['current'] = None
+    save_report(args.report, report, started)
+    logger.info('Gap fill finished status=%s requested=%d inserted=%d insufficient=%d unchanged=%d '
+                'errors=%d remaining=%d elapsed=%.1fs report=%s', report['status'], report['requested'],
+                report['inserted'], report['insufficient'], report['unchanged'], len(report['errors']),
+                report['remaining'], report['elapsed_seconds'], args.report)
     print(json.dumps(report, indent=2))
     return 1 if report['errors'] else 0
 
