@@ -39,6 +39,9 @@ def read_models(monkeypatch):
     with engine.begin() as connection:
         connection.exec_driver_sql(sql)
         connection.exec_driver_sql(sql)  # Repeat startup must not duplicate data.
+        explorer_sql = Path('scripts/sql/004_explorer_pairs.sql').read_text()
+        connection.exec_driver_sql(explorer_sql)
+        connection.exec_driver_sql(explorer_sql)
     yield engine, factory
     engine.dispose()
 
@@ -46,6 +49,23 @@ def read_models(monkeypatch):
 def test_backfill_zero_and_live_insert_update_delete(read_models):
     engine, factory = read_models
     repo, dashboard = ObservationRepository(), DashboardRepository(factory)
+    from ai_drought_agent.app.database.repositories.explorer_repository import ExplorerRepository
+    explorer = ExplorerRepository(factory)
+    assert explorer.supported_pairs(['A'], ['precipitation']) == {('A', 'precipitation')}
+    assert explorer.latest_measurement(['A']).date() == date(2025, 1, 2)
+    # Missing-only series still establish support, but cannot be the latest
+    # usable measurement. Deleting their last row removes that support.
+    with factory() as session:
+        session.add(Variable(id=2, code='humidity', name='Humidity', unit='%'))
+        session.flush()
+        session.add(Observation(station_id=1, variable_id=2, interval_seconds=300,
+            observed_at=datetime(2025, 1, 9, 12, tzinfo=UTC), local_date=date(2025, 1, 9), value=None, quality_flag='missing'))
+        session.commit()
+    assert explorer.supported_pairs(['A'], ['humidity']) == {('A', 'humidity')}
+    assert explorer.latest_measurement(['A']).date() == date(2025, 1, 2)
+    with engine.begin() as connection:
+        connection.execute(text('DELETE FROM observations WHERE variable_id=2'))
+    assert explorer.supported_pairs(['A'], ['humidity']) == set()
     def values():
         return repo.get_multi_station_daily_observations(['A'], 'precipitation', date(2025, 1, 1), date(2025, 1, 10))
     assert repo.list_daily_station_codes('precipitation') == ['A']
@@ -82,6 +102,7 @@ def test_backfill_zero_and_live_insert_update_delete(read_models):
     with engine.begin() as connection:
         connection.exec_driver_sql('TRUNCATE observations')
     assert values() == [] and dashboard.latest_updates(['A']) == []
+    assert explorer.supported_pairs(['A'], ['precipitation']) == set()
     with factory() as session:
         session.add(Observation(station_id=1, variable_id=1, interval_seconds=86400,
             observed_at=datetime(2025, 1, 2, 12, tzinfo=UTC), local_date=date(2025, 1, 2), value=3, quality_flag='valid'))

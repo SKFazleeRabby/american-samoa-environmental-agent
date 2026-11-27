@@ -91,9 +91,13 @@ Endpoints and numerical semantics are documented in `src/api/README.md`. The map
 
 The header switches between the existing Dashboard and AI Analyst (`#dashboard` / `#analyst`), with browser Back/Forward support. Dashboard filters and the current conversation remain mounted when switching views.
 
-AI Analyst provides a responsive conversation sidebar, history search, new/rename/delete controls, saved drafts, suggested prompts, message copy and reuse, Markdown conversation export, and attachment selection/removal (up to five files, 10 MB each). Enter sends; Shift+Enter inserts a line break. History and drafts are saved in browser local storage; attachment records contain names and sizes only. Storage failures are shown in the interface.
+AI Analyst provides a responsive conversation sidebar, history search, new/rename/delete controls, saved drafts, suggested prompts, message copy and reuse, and Markdown conversation export. Enter sends; Shift+Enter inserts a line break. History, drafts, server conversation IDs, assistant replies and figures are saved in browser local storage. Storage failures are shown in the interface.
 
-The separate AI Analyst view remains a UI preview. Sending there saves the question and displays an explicit connection notice; it does not invoke agents, generate answers, or upload files. Its live replies, streaming, file processing, and server-backed history require a future general chat API integration. The Data Explorer's observation queries and exports described above are connected to the backend.
+Sending invokes `POST /api/v1/chat`, which runs the existing routed agent. Follow-ups reuse the returned server conversation ID. Answers render Markdown, source links, tables and interactive Plotly figures; the Plotly bundle loads only when a reply contains a figure. Raw HTML and Markdown images are not rendered. The interface shows a waiting state while the complete answer is generated; it does not simulate streaming.
+
+Concurrent sends in the same conversation are disabled. Replies stay with their originating conversation even if the user switches chats while waiting. Failed requests display their real error and a retry control; expired server sessions require a new conversation and leave saved messages visible. API restarts clear server context, while local history remains on the device. Deleting an idle conversation also forgets its server session; deleting a busy conversation is disabled. File uploads are explicitly disabled because the API accepts text only. No files are uploaded or analyzed.
+
+Explorer support discovery now reads transactionally maintained station/variable metadata, including pairs with only missing or invalid records. Its latest-reading lookup uses the same small usable-observation read table as the dashboard. Neither operation plans across all historical Timescale chunks on each request. Date-window records, pagination and CSV retain the same scope and missing-data rules.
 
 ## Connection configuration
 

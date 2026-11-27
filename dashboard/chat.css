@@ -12,7 +12,7 @@
 .workspace-meta { display:flex; gap:18px; justify-content:flex-end; align-items:center; color:#7c8fa2; font-size:12px; }
 .workspace-info { width:42px; height:42px; border:1px solid #e0e9f2; border-radius:12px; display:grid; place-items:center; background:white; color:#375b79; }
 .workspace-info svg { width:18px; height:18px; }
-.workspace-header svg,.analyst-layout svg,.dashboard-toolbar svg,.workspace-dialog svg { fill:none; stroke:currentColor; stroke-width:1.65; stroke-linecap:round; stroke-linejoin:round; flex-shrink:0; }
+.workspace-header svg,.analyst-layout svg:not(.agent-plot svg),.dashboard-toolbar svg,.workspace-dialog svg { fill:none; stroke:currentColor; stroke-width:1.65; stroke-linecap:round; stroke-linejoin:round; flex-shrink:0; }
 .dashboard-toolbar { padding:12px 28px; display:flex; justify-content:space-between; align-items:center; gap:12px; border-bottom:1px solid var(--border); background:#fff; }
 .toolbar-caption { font-size:12px; color:#71869b; display:flex; align-items:center; gap:8px; }
 .toolbar-caption svg { width:16px; height:16px; }
@@ -20,7 +20,7 @@
 .analyst-layout.with-sidebar { grid-template-columns:272px minmax(0,1fr); }
 .analyst-layout button,.analyst-layout input,.analyst-layout textarea { font:inherit; }
 .analyst-layout button:focus-visible,.workspace-header button:focus-visible,.workspace-brand:focus-visible,.workspace-dialog button:focus-visible { outline:3px solid #67b1ec; outline-offset:3px; }
-.analyst-layout svg { width:19px; height:19px; }
+.analyst-layout svg:not(.agent-plot svg) { width:19px; height:19px; }
 .chat-sidebar { min-height:0; display:flex; flex-direction:column; padding:21px 16px 0; background:#f2f6fa; border-right:1px solid #e4ebf2; grid-column:1; }
 .sidebar-heading { display:flex; align-items:center; justify-content:space-between; padding:0 4px 17px 8px; }
 .sidebar-label,.history-heading { font-size:10px; font-weight:650; letter-spacing:1.5px; color:#8093a5; }

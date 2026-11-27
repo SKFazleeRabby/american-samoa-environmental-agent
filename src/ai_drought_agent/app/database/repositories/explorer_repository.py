@@ -1,9 +1,9 @@
 """Bounded, read-only inputs for the environmental data explorer."""
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 
 from ai_drought_agent.app.database.connection import database
 from ai_drought_agent.app.database.models import Observation, Source, Station, Variable
-from ai_drought_agent.app.database.repositories.dashboard_reads import timestamp_envelope
+from ai_drought_agent.app.database.repositories.dashboard_reads import has_read_models, timestamp_envelope
 
 
 class ExplorerRepository:
@@ -20,6 +20,13 @@ class ExplorerRepository:
                       .join(Station).join(Variable)
                       .where(Station.code.in_(stations), Variable.code.in_(variables), Source.is_active.is_(True)))
         with self.session_factory() as session:
+            if session.bind.dialect.name == 'postgresql' and session.scalar(text("SELECT to_regclass('explorer_observed_pairs') IS NOT NULL")):
+                pairs = session.execute(text('''
+                    SELECT s.code,v.code FROM explorer_observed_pairs p
+                    JOIN stations s ON s.id=p.station_id JOIN variables v ON v.id=p.variable_id
+                    WHERE s.code=ANY(:stations) AND v.code=ANY(:variables) AND p.observation_count>0
+                '''), {'stations': stations, 'variables': variables})
+                return set(pairs) | set(session.execute(configured))
             return set(session.execute(observed)) | set(session.execute(configured))
 
     def daily_inputs(self, stations, variables, start, end):
@@ -44,4 +51,9 @@ class ExplorerRepository:
                      .where(Station.code.in_(stations), Observation.usable(),
                             Observation.value.between(-1e308, 1e308)))
         with self.session_factory() as session:
+            if has_read_models(session):
+                return session.scalar(text('''
+                    SELECT max(d.observed_at) FROM dashboard_latest_observations d
+                    JOIN stations s ON s.id=d.station_id WHERE s.code=ANY(:stations)
+                '''), {'stations': stations})
             return session.scalar(statement)

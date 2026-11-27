@@ -40,6 +40,6 @@ export default function Workspace() {
     <div hidden={view !== 'dashboard'}>{visited && <Dashboard />}</div>
     <div hidden={view !== 'explorer'}>{explorerVisited && <DataExplorer visible={view === 'explorer'} />}</div>
     <div hidden={view !== 'analyst'}><ChatInterface visible={view === 'analyst'} onExplorer={() => navigate('explorer')} /></div>
-    <dialog className="workspace-dialog" ref={info}><form method="dialog"><h2>About this application</h2><p>Dashboard and Data Explorer use database observations. Data Explorer supports observation queries, charts, and CSV downloads. AI Analyst is a separate chat preview. Explorer history clears on page reload; Analyst conversations are saved on this device.</p><button className="chat-primary">Close</button></form></dialog>
+    <dialog className="workspace-dialog" ref={info}><form method="dialog"><h2>About this application</h2><p>Dashboard and Data Explorer use database observations. Data Explorer supports observation queries, charts, and CSV downloads. AI Analyst connects to the routed AI agent for analysis, research and visualizations. Explorer history clears on page reload; Analyst messages are saved on this device; server follow-up sessions expire after inactivity or an API restart.</p><button className="chat-primary">Close</button></form></dialog>
   </>;
 }

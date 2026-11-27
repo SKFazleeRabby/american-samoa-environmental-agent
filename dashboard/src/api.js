@@ -29,8 +29,11 @@ export async function request(path, { signal, fetchImpl = fetch, timeoutMs = 600
       if (response.status === 404 && detail === 'Not Found' && path.startsWith('/api/v1/explorer/')) {
         throw new Error('Data Explorer API is unavailable. Restart the backend to load the Explorer endpoints, then retry.');
       }
-      throw new Error(detail || `The API returned HTTP ${response.status}. Check that the backend is running.`);
+      const error = new Error(detail || `The API returned HTTP ${response.status}. Check that the backend is running.`);
+      error.status = response.status;
+      throw error;
     }
+    if (response.status === 204) return null;
     // Consume the body while the timeout and cancellation signal are still active.
     if (path.includes('.csv')) {
       if (!response.headers.get('content-type')?.includes('text/csv')) throw new Error('The API did not return a CSV file.');
@@ -41,9 +44,13 @@ export async function request(path, { signal, fetchImpl = fetch, timeoutMs = 600
       throw new Error('The API returned an invalid response. Check the API URL or development proxy.');
     });
   } catch (error) {
-    if (timedOut) throw new Error('The dashboard request timed out. Try fewer stations or retry.');
+    if (timedOut) throw new Error(path.startsWith('/api/v1/chat')
+      ? 'The agent request timed out. The server may still be processing; wait before retrying.'
+      : 'The dashboard request timed out. Try fewer stations or retry.');
     if (error.name === 'AbortError') throw error;
-    if (error instanceof TypeError) throw new Error('Cannot reach the dashboard API. Start FastAPI and check the connection settings.');
+    if (error instanceof TypeError) throw new Error(path.startsWith('/api/v1/chat')
+      ? 'Cannot reach the AI agent. Check the connection and try again.'
+      : 'Cannot reach the dashboard API. Start FastAPI and check the connection settings.');
     throw error;
   } finally {
     clearTimeout(timer);

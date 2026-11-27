@@ -61,6 +61,12 @@ use `http://127.0.0.1:8000/api/v1/chat` and configure `API_CORS_ORIGINS` for the
 Disable sending while a turn is pending. Agent requests can take longer than
 dashboard requests, so configure your frontend/reverse-proxy timeout accordingly.
 
+The bundled AI Analyst UI implements this flow, including server session IDs,
+saved Markdown replies, citation links, lazy-loaded Plotly charts, retryable
+errors and explicit expired-session handling. Uploads are disabled; chat accepts
+text only. The Vite chat proxy and production Nginx proxy allow long-running agent
+requests, while the chat client stops waiting after four minutes.
+
 | Status | Meaning |
 | --- | --- |
 | 200 | Complete answer with conversation ID |

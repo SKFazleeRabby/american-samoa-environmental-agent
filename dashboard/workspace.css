@@ -120,5 +120,20 @@ body { background:#fff; }
 .analyst-message-mark { background:none;border-radius:0; }
 .user-message { max-width:95%; }
 .local-profile { margin-top:10px;padding-top:14px; }
+.system-message>div { min-width:0; flex:1; }
+.agent-answer { color:#294451; overflow-wrap:anywhere; }
+.agent-answer pre { max-width:100%; overflow:auto; padding:10px; background:#f4f6f7; }
+.agent-answer table { display:block; max-width:100%; overflow-x:auto; border-collapse:collapse; font-size:12px; }
+.agent-answer th,.agent-answer td { border:1px solid #dce4e8; padding:7px 10px; text-align:left; }
+.agent-answer ul,.agent-answer ol { padding-left:22px; }
+.agent-answer h1,.agent-answer h2,.agent-answer h3 { font-size:15px; margin:14px 0 7px; }
+.agent-chart { margin:16px 0; min-width:0; }
+.agent-chart figcaption { font-weight:600; font-size:13px; }
+.agent-plot { width:100%; min-height:360px; }
+.agent-pending { color:#526977; font-size:13px; }
+.chat-request-error { color:#8a3b32; font-size:12px; margin-top:8px; }
+.chat-request-error p { margin:4px 0; }
+.system-message .chat-icon-button { border:0; padding:5px; }
+.message-bubble { white-space:pre-wrap; }
 @media(max-width:750px) { .ex-shell { padding-bottom:240px; }.ex-pad { padding:14px 0; }.ex-answer { padding:14px 0;scroll-margin-top:130px; }.ex-map-grid { gap:14px; }.ex-station-list { max-height:220px; }.ex-map>svg { height:205px; }.metric+.metric { border-left:0; }.metric { border-bottom:1px solid #edf0f2; }.ex-counts { line-height:1.8; } }
 @media(max-width:540px) { .workspace-brand strong { font-size:14px; }.workspace-switch button { font-size:12px; }.chat-welcome { margin-top:20px; }.chat-welcome h1 { font-size:21px; }.ex-period { gap:4px;flex-direction:column; }.ex-table-wrap th,.ex-table-wrap td { padding:9px; }.ex-composer textarea { font-size:16px; }.ex-context { min-width:145px; }.ex-button { font-size:12px!important; } }

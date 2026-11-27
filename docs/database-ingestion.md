@@ -45,6 +45,12 @@ briefly blocked; repeat startup does not repeat the backfill. No source readings
 are removed or modified. Run `python scripts/create_tables.py` with the normal
 database configuration to apply this migration outside Compose.
 
+`004_explorer_pairs.sql` additionally maintains a small count of observations per
+station/variable pair for Explorer availability. Missing and invalid readings still
+establish support, preserving the distinction between unsupported pairs and gaps.
+This migration is also backfilled once and maintained on insert/update/delete and
+truncate, so Explorer discovery does not scan every historical chunk per request.
+
 | Service | Purpose | Lifecycle |
 | --- | --- | --- |
 | `db` | Upstream PostgreSQL 17 + TimescaleDB image | Stays running; persistent database volume |

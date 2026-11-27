@@ -69,7 +69,7 @@ button:focus-visible,a:focus-visible,input:focus-visible {
   outline:3px solid #79c5ef;
   outline-offset:3px
 }
-svg {
+svg:not(.agent-plot svg) {
   width:20px;
   height:20px;
   fill:none;
