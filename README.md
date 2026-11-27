@@ -16,13 +16,42 @@ The visualization agent uses MCP to look up stations and variables, retrieve obs
 
 ## Set up locally
 
+### Run the full application with Docker
+
+With Docker running and your existing `.env`, historical CSVs and reference corpus
+configured, start the frontend, API, MCP, database, initialization jobs and pgAdmin:
+
+```sh
+docker compose up -d --build
+```
+
+Open **http://localhost:8080** after initialization completes. The frontend is a
+production Vite build served by Nginx; `/api` requests are forwarded internally to
+FastAPI, so the browser needs no backend URL or credentials. `FRONTEND_PORT`
+(default 8080) and `FRONTEND_BIND_ADDRESS` (default `0.0.0.0`) control the published
+web address. On a server, use its hostname/IP with that port. Configure HTTPS at
+your deployment's ingress when exposing the app publicly.
+
+```sh
+docker compose ps -a
+docker compose logs -f frontend api rag-init
+```
+
+The import and RAG jobs exit successfully when complete; database, MCP, API,
+frontend and pgAdmin remain running. Provider credentials and the configured
+embedding service are still required. No local Python, Node.js or pnpm installation
+is needed for this Docker workflow. `docker compose down` stops the stack while
+preserving its named database volumes.
+
+### Host development
+
 You need Python 3.14, [uv](https://docs.astral.sh/uv/), a populated PostgreSQL database, and a supported model provider. To create a local TimescaleDB database and import the supplied historical CSVs, follow the [database setup and gap-download instructions](docs/database-ingestion.md). The ingestion scripts use the application's existing [table definitions](src/ai_drought_agent/app/database/models.py).
 
 With Docker running, set `db_password`, `HCDP_API`, and `PGADMIN_DEFAULT_PASSWORD`
 in `.env`, then start the database, pgAdmin and data initialization from the root:
 
 ```sh
-docker compose up -d --build
+docker compose up -d --build db ingest gap-fill rag-init pgadmin
 docker compose logs -f ingest gap-fill rag-init
 ```
 

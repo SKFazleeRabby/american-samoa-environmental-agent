@@ -2,6 +2,17 @@
 !docker/
 !docker/ingestion.Dockerfile
 !docker/rag.Dockerfile
+!docker/frontend.Dockerfile
+!docker/frontend.conf
+!dashboard/
+!dashboard/package.json
+!dashboard/pnpm-lock.yaml
+!dashboard/pnpm-workspace.yaml
+!dashboard/index.html
+!dashboard/vite.config.js
+!dashboard/*.css
+!dashboard/src/
+!dashboard/src/**
 !pyproject.toml
 !uv.lock
 !README.md
@@ -26,3 +37,7 @@
 !src/**
 **/__pycache__/
 **/*.pyc
+dashboard/node_modules/
+dashboard/dist/
+dashboard/.sites-runtime/
+dashboard/.env*

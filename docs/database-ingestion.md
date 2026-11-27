@@ -46,6 +46,7 @@ The root `compose.yaml` is the only deployment configuration:
 | `rag-init` | Embed/index complete reference PDFs when `RAG_ENABLED=true` | Runs after a successful import; skips unchanged active documents |
 | `mcp` | Agent data and visualization tools on the internal network | Starts after RAG initialization; health checked |
 | `api` | Dashboard, explorer and AI chat HTTP endpoints | Starts after MCP health succeeds; host port `API_PORT` (8000 by default) |
+| `frontend` | Production React build served by Nginx, with a same-origin API proxy | Starts after API health succeeds; web port `FRONTEND_PORT` (8080 by default) |
 | `pgadmin` | Upstream pgAdmin 4 image, with the database registered | Stays running; persistent pgAdmin volume |
 
 Only the Python jobs need custom images, `docker/ingestion.Dockerfile` and

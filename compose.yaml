@@ -197,6 +197,27 @@ services:
       retries: 10
       start_period: 10s
 
+  frontend:
+    image: american-samoa-frontend:local
+    pull_policy: build
+    build:
+      context: .
+      dockerfile: docker/frontend.Dockerfile
+    init: true
+    restart: unless-stopped
+    logging: *logging
+    ports:
+      - "${FRONTEND_BIND_ADDRESS:-0.0.0.0}:${FRONTEND_PORT:-8080}:80"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, wget, -q, --spider, http://127.0.0.1/health]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+
   pgadmin:
     image: dpage/pgadmin4:9.19.0
     restart: unless-stopped

@@ -10,6 +10,26 @@ Explorer results open to **Data**. **Chart** is a secondary view; station statis
 
 ## Start both services
 
+For a production build of the whole application, run from the repository root:
+
+```sh
+docker compose up -d --build
+```
+
+Open **http://localhost:8080**. Docker builds the frontend with the pinned pnpm
+version and frozen lockfile, then serves the static output with Nginx. The frontend
+waits for API health; `/api/` is proxied to `api:8000` on the Compose network,
+including Explorer queries, CSV exports and the chat endpoint. API paths keep their
+original status codes and never fall back to the SPA HTML. Long-running agent
+requests have a five-minute proxy read timeout. Hashed assets are cached; the app
+HTML is revalidated. Local dependency folders and environment files are excluded
+from the image; no server credentials are sent to the browser.
+
+Set `FRONTEND_PORT` in the root `.env` to change port 8080. The default bind address
+is `0.0.0.0` for access via your server's address; set
+`FRONTEND_BIND_ADDRESS=127.0.0.1` for local access only. Host development below
+continues to use Vite on port 5173.
+
 From the repository root, start both services in one terminal:
 
 ```powershell
