@@ -10,7 +10,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from api.routers import catalog, chat, dashboard, explorer
 from ai_drought_agent.app.config.settings import settings
-from ai_drought_agent.app.services.dashboard_service import UnknownStationError
+from ai_drought_agent.app.services.dashboard_service import DashboardService, UnknownStationError
 from ai_drought_agent.app.services.chat_service import ChatService
 
 
@@ -34,6 +34,8 @@ def create_app():
         max_turns=settings.api_chat_max_turns,
         recursion_limit=max(4, settings.max_agent_steps * 2 + 2),
     )
+    app.state.dashboard_service = DashboardService(cache_seconds=settings.dashboard_cache_seconds,
+        cache_max_entries=settings.dashboard_cache_max_entries)
     app.add_middleware(CORSMiddleware, allow_origins=settings.api_cors_origins,
                        allow_methods=["GET", "POST", "DELETE"], allow_headers=["Accept", "Content-Type"], allow_credentials=False)
     app.include_router(catalog.router, prefix="/api/v1")

@@ -3,6 +3,7 @@ from sqlalchemy import func, select
 
 from ai_drought_agent.app.database.connection import database
 from ai_drought_agent.app.database.models import Observation, Source, Station, Variable
+from ai_drought_agent.app.database.repositories.dashboard_reads import timestamp_envelope
 
 
 class ExplorerRepository:
@@ -31,6 +32,7 @@ class ExplorerRepository:
             .select_from(Observation).join(Station).join(Variable)
             .where(Station.code.in_(stations), Variable.code.in_(variables),
                    Observation.local_date.between(start, end), Observation.usable(),
+                   *timestamp_envelope(start, end),
                    Observation.value.between(-1e308, 1e308))
             .group_by(Station.code, Variable.code, Observation.local_date, Observation.interval_seconds)
         )

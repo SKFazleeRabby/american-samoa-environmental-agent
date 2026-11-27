@@ -29,6 +29,11 @@ def overview(snapshot: Snapshot):
     return snapshot.overview
 
 
+@router.get('/current', response_model=OverviewOut, summary='Current conditions without historical baseline calculations')
+def current(snapshot: Snapshot):
+    return snapshot.current
+
+
 @router.get("/rainfall", response_model=RainfallOut, summary="Daily area rainfall, cumulative total, and chart comparators")
 def rainfall(snapshot: Snapshot):
     return snapshot.rainfall

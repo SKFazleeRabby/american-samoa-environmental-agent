@@ -3,12 +3,16 @@
 No LLM, MCP transport, mock observations, or HTTP concepts belong in this layer.
 """
 from calendar import monthrange
+from collections import OrderedDict
+from copy import deepcopy
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from functools import cached_property
 from math import isfinite
 from statistics import mean
 from zoneinfo import ZoneInfo
+from threading import RLock
+from time import monotonic
 
 from ai_drought_agent.app.database.repositories.dashboard_repository import DashboardRepository
 from ai_drought_agent.app.database.repositories.observation_repository import ObservationRepository
@@ -73,11 +77,31 @@ def station_data(station):
 
 
 class DashboardService:
-    def __init__(self, stations=None, observations=None, variables=None, dashboard=None):
+    def __init__(self, stations=None, observations=None, variables=None, dashboard=None,
+                 *, cache_seconds=0, cache_max_entries=16, clock=monotonic):
         self.stations = stations or StationRepository()
         self.observations = observations or ObservationRepository()
         self.variables = variables or VariableRepository()
         self.dashboard = dashboard or DashboardRepository()
+        self.cache_seconds, self.cache_max_entries, self.clock = cache_seconds, cache_max_entries, clock
+        self._cache, self._cache_lock = OrderedDict(), RLock()
+
+    def cached_input(self, key, load):
+        if self.cache_seconds <= 0:
+            return load()
+        # Coalesce simultaneous requests for baseline inputs. Store only inputs,
+        # never whole responses, so scope and report timestamps remain request-specific.
+        with self._cache_lock:
+            cached = self._cache.get(key)
+            if cached is not None and self.clock() - cached[0] < self.cache_seconds:
+                self._cache.move_to_end(key)
+                return deepcopy(cached[1])
+            value = load()
+            self._cache[key] = (self.clock(), deepcopy(value))
+            self._cache.move_to_end(key)
+            while len(self._cache) > self.cache_max_entries:
+                self._cache.popitem(last=False)
+            return value
 
     def snapshot(self, window):
         known = {s.code.casefold(): s for s in self.stations.get_all(category="all", status="all")}
@@ -89,7 +113,8 @@ class DashboardService:
             if any(s.status != "active" for s in selected.values()):
                 raise ValueError("Inactive stations cannot enter dashboard drought indicators or their baselines.")
         else:
-            rainfall = set(self.observations.list_daily_station_codes("precipitation"))
+            rainfall = set(self.cached_input(('eligible_daily', 'precipitation'),
+                lambda: self.observations.list_daily_station_codes("precipitation")))
             selected = {s.code: s for s in known.values() if s.status == "active" and s.code in rainfall}
         if not selected:
             raise ValueError("No active stations with stored daily rainfall are available.")
@@ -117,6 +142,8 @@ class DashboardSnapshot:
                 "Missing, invalid, non-finite, and conflicting daily rainfall records leave gaps.",
             ],
         }
+        if service.cache_seconds:
+            self.metadata['notices'].append(f'Observation inputs may be cached for up to {service.cache_seconds} seconds.')
 
     @cached_property
     def rain_by_station(self):
@@ -124,8 +151,19 @@ class DashboardSnapshot:
         start = min(date(1990, 1, 1), self.window.start - timedelta(days=self.days),
                     self.window.end - timedelta(days=364), date(self.month.year - 1, 1, 1))
         end = max(date(2020, 12, 31), self.window.end)
-        rows = self.service.observations.get_multi_station_daily_observations(self.codes, "precipitation", start, end)
-        return self.drought_service.rainfall_by_station(rows, self.codes)
+        return self._rainfall_inputs(start, end)
+
+    def _rainfall_inputs(self, start, end):
+        return self.service.cached_input(('rainfall', tuple(self.codes), start, end),
+            lambda: self.drought_service.rainfall_by_station(
+                self.service.observations.get_multi_station_daily_observations(self.codes, "precipitation", start, end), self.codes))
+
+    @cached_property
+    def current(self):
+        """Lightweight conditions without reading or computing historical baselines."""
+        short = DashboardSnapshot(self.service, self.window, self.stations)
+        short.rain_by_station = self._rainfall_inputs(self.window.start, self.window.end)
+        return short._overview(include_drought=False)
 
     @cached_property
     def area(self):
@@ -201,23 +239,29 @@ class DashboardSnapshot:
 
     @cached_property
     def overview(self):
+        return self._overview()
+
+    def _overview(self, include_drought=True):
         total = self.rainfall["total_rainfall_mm"]
-        spi = self.drought["area"]["spi"]["results"][0]
         metrics = [
             {"code": "rainfall", "label": "Station-average period rainfall", "value": total, "unit": "mm",
              "status": "ok" if total is not None else "unavailable", "observed_days": self.rainfall["observed_days"],
              "expected_days": self.days, "contributing_stations": len(self.codes), "note": "Sum of complete, equally weighted area daily rainfall."},
-            {"code": "drought_classification", "label": "SPI-3 USDM equivalent", "value": spi["spi_usdm_category"],
-             "status": "ok" if spi["spi"] is not None else "unavailable", "note": spi["status"] + "; not an official designation"},
             {"code": "active_stations", "label": "Included active rainfall stations", "value": len(self.codes), "status": "ok"},
         ]
+        if include_drought:
+            spi = self.drought["area"]["spi"]["results"][0]
+            metrics.insert(1, {"code": "drought_classification", "label": "SPI-3 USDM equivalent", "value": spi["spi_usdm_category"],
+                "status": "ok" if spi["spi"] is not None else "unavailable", "note": spi["status"] + "; not an official designation"})
         wanted = ["soil_moisture", "air_temperature", "relative_humidity"]
         metadata = {v.code: v for v in self.service.variables.get_all()}
         aliases = {"soil_moisture": ("soil_moisture",),
                    "air_temperature": ("air_temperature", "air_temp", "temperature"),
                    "relative_humidity": ("relative_humidity", "humidity")}
         actual = {code: next((candidate for candidate in aliases[code] if candidate in metadata), None) for code in wanted}
-        rows = self.service.dashboard.sensor_rows(self.codes, [code for code in actual.values() if code], self.window.start, self.window.end)
+        variables = [code for code in actual.values() if code]
+        rows = self.service.cached_input(('sensors', tuple(self.codes), tuple(variables), self.window.start, self.window.end),
+            lambda: self.service.dashboard.sensor_rows(self.codes, variables, self.window.start, self.window.end))
         for code in wanted:
             grouped = {}
             for row in rows:

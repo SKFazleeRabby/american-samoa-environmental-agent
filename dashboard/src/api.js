@@ -69,6 +69,14 @@ export async function loadReport(filters, options) {
   return validateReport(await request(`/api/v1/dashboard?${reportQuery(filters)}`, options));
 }
 
+export async function loadCurrentConditions(filters, options) {
+  const result = await request(`/api/v1/dashboard/current?${reportQuery(filters)}`, options);
+  if (!Array.isArray(result?.metadata?.station_codes) || !Array.isArray(result?.metrics)) {
+    throw new Error('The current conditions response does not match the API contract.');
+  }
+  return result;
+}
+
 export function loadStationCsv(filters, options) {
   return request(`/api/v1/dashboard/stations.csv?${reportQuery(filters)}`, options);
 }

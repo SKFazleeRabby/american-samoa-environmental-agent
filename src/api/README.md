@@ -147,6 +147,7 @@ The package build includes both `api` and `ai_drought_agent`. There is no separa
 | `GET /api/v1/stations` | Map coordinates, station names, category, timezone, operational status |
 | `GET /api/v1/variables` | Available variable codes, units, descriptions, aggregation metadata |
 | `GET /api/v1/dashboard` | All panels in one response, with a shared request-scoped rainfall input |
+| `GET /api/v1/dashboard/current` | Current-condition cards without historical baseline/SPI work; used for progressive loading |
 | `GET /api/v1/dashboard/overview` | Rainfall, SPI-3 equivalent category, sensor summaries, active-station count |
 | `GET /api/v1/dashboard/rainfall` | Area daily rainfall, historical daily mean, previous period, cumulative trend |
 | `GET /api/v1/dashboard/drought` | Area-first SPI-3/6/12, dry spell, historical comparison, station assessments and extremes |
@@ -203,7 +204,43 @@ The date window is not automatically moved back to the latest available observat
 8. **No invented forecast or official alert.** Weekly rows are observed trailing seven-day totals, not predictions. The configurable reference is a comparison line. Insights identify low percentiles, coverage gaps, and relative station extremes without claiming an official drought declaration.
 9. **Timestamps mean observations.** Data status returns the latest usable measurement time, not a fabricated ingestion time or a promise that a source is up to date. It is not limited to the historical reporting window.
 
-The combined endpoint caches its rainfall inputs within the request. It does not cache one user's data or filter selection across requests.
+The combined endpoint shares inputs within each request. The API also maintains a
+bounded, process-local input cache keyed by the exact station list, variable and
+date range. `DASHBOARD_CACHE_SECONDS` defaults to 60 (0 disables it), and
+`DASHBOARD_CACHE_MAX_ENTRIES` defaults to 16. Cache values are copied before reuse;
+one request cannot mutate another request's inputs. Report metadata includes the
+maximum input cache age. Full response objects and user filter selections are
+not cached. Latest-observation metadata is read fresh.
+
+### Dashboard query performance
+
+Startup migration `003_dashboard_reads.sql` creates two ordinary PostgreSQL read
+tables. `dashboard_daily_observations` retains each usable stored daily record,
+including zero values and separate conflicting readings. Its series/date index
+serves baseline history and eligible-station discovery without planning across
+all Timescale chunks. `dashboard_latest_observations` holds the latest usable
+timestamp/local date per station and variable. Units are joined from the current
+variable catalog. Existing scientific validation still handles negative rain,
+conflicting days, missing coverage, unit conversion and the 1991–2020 baseline.
+
+Database triggers maintain both tables in the same transaction as observation
+inserts, updates and deletes; truncation clears them. The one-time backfill briefly
+blocks writers while readers remain available. Subsequent startup is idempotent.
+Databases without this migration retain the original query path until setup runs.
+
+Short-window sensor and Explorer queries include direct `observed_at` bounds in
+addition to their authoritative `local_date` filters, allowing Timescale chunk
+pruning. A conservative UTC envelope includes different UTC offsets and
+end-stamped daily records. The frontend starts a separate `/dashboard/current`
+request, allowing current-condition cards to appear while full historical panels
+finish; CSV exports still use the completed full report scope.
+
+Live verification on the same seven-station reporting window (2025-01-01 through
+2025-01-10) measured 28.801 seconds before optimization, 0.256 seconds for the
+first optimized response and 0.095 seconds for a repeat. `/dashboard/current`
+returned in 0.006 seconds. The saved before/after reports matched after removing
+generation timestamps and the new cache-age notice. These are local measurements,
+not latency guarantees for every date range or deployment.
 
 ## Frontend use
 

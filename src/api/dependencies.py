@@ -2,14 +2,14 @@ from datetime import date, datetime, timedelta
 from typing import Annotated
 from zoneinfo import ZoneInfo
 
-from fastapi import Depends, Query
+from fastapi import Depends, Query, Request
 from pydantic import StringConstraints
 
 from ai_drought_agent.app.services.dashboard_service import DashboardService, DashboardWindow, TIMEZONE
 
 
-def get_dashboard_service() -> DashboardService:
-    return DashboardService()
+def get_dashboard_service(request: Request) -> DashboardService:
+    return request.app.state.dashboard_service
 
 
 def reporting_window(

@@ -26,11 +26,11 @@ export default function App() {
   const [exporting, setExporting] = useState(false);
   const [alertHighlight, setAlertHighlight] = useState(false);
   const dateDialog = useRef(null), toastTimer = useRef(null), alertTimer = useRef(null);
-  const { report, catalog, loading, error, catalogError } = useDashboard({ dates, selected, revision });
+  const { report, preview, catalog, loading, error, catalogError } = useDashboard({ dates, selected, revision });
   const rows = stationRows(report);
   const options = catalog.length ? catalog : rows.map(row => row.station);
-  const effectiveSelection = selected ?? report?.metadata.station_codes ?? [];
-  const metrics = Object.fromEntries((report?.overview.metrics || []).map(metric => [metric.code, metric]));
+  const effectiveSelection = selected ?? report?.metadata.station_codes ?? preview?.metadata.station_codes ?? [];
+  const metrics = Object.fromEntries((report?.overview.metrics || preview?.metrics || []).map(metric => [metric.code, metric]));
   const comparison = report?.historical.comparison;
   const range = Math.round((new Date(dates.end) - new Date(dates.start)) / 86400000) + 1;
   const rangeLabel = `${dateLabel(dates.start)} – ${dateLabel(dates.end)}, ${dates.end.slice(0, 4)}`;
@@ -111,11 +111,11 @@ export default function App() {
 
       <section className="metrics" aria-label="Key conditions">
         <article className="metric"><span className="metric-icon amber"><Icon name="warning" /></span><div><p>SPI-3 USDM equivalent</p><strong className="classification" style={{ color: categoryColor(metrics.drought_classification?.value) }}>{loading ? '…' : metrics.drought_classification?.value === 'None' ? 'Normal / wet' : metrics.drought_classification?.value || '—'}</strong><small>{statusLabel(report?.drought.area.spi.results.find(r => r.timescale_months === 3)?.status)}</small></div></article>
-        <MetricCard label={`${range}-day area rainfall`} icon="drop" color="blue" metric={metrics.rainfall} loading={loading}>{report ? `${report.rainfall.observed_days}/${range} complete days` : 'Waiting for report'}</MetricCard>
-        <MetricCard label="Soil moisture" icon="sun" color="yellow" metric={metrics.soil_moisture} loading={loading} />
-        <MetricCard label="Temperature" icon="thermometer" color="coral" metric={metrics.air_temperature} loading={loading} />
-        <MetricCard label="Relative humidity" icon="humidity" color="blue" metric={metrics.relative_humidity} loading={loading} />
-        <MetricCard label="Included active stations" icon="pin" color="purple" metric={metrics.active_stations} loading={loading} integer>{report ? `${report.rainfall.missing_days} incomplete area days` : 'Waiting for report'}</MetricCard>
+        <MetricCard label={`${range}-day area rainfall`} icon="drop" color="blue" metric={metrics.rainfall} loading={loading && !preview}>{report ? `${report.rainfall.observed_days}/${range} complete days` : preview ? `${metrics.rainfall?.observed_days}/${range} complete days` : 'Waiting for report'}</MetricCard>
+        <MetricCard label="Soil moisture" icon="sun" color="yellow" metric={metrics.soil_moisture} loading={loading && !preview} />
+        <MetricCard label="Temperature" icon="thermometer" color="coral" metric={metrics.air_temperature} loading={loading && !preview} />
+        <MetricCard label="Relative humidity" icon="humidity" color="blue" metric={metrics.relative_humidity} loading={loading && !preview} />
+        <MetricCard label="Included active stations" icon="pin" color="purple" metric={metrics.active_stations} loading={loading && !preview} integer>{report ? `${report.rainfall.missing_days} incomplete area days` : preview ? 'Current conditions loaded' : 'Waiting for report'}</MetricCard>
       </section>
 
       <section className="panel-grid">

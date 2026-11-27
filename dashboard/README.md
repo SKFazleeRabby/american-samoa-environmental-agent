@@ -112,6 +112,13 @@ For production, serve `/api` through the same-origin reverse proxy to FastAPI, o
 
 ## Data behavior
 
+Current-condition cards load independently from the historical dashboard report.
+The SPI and historical panels continue to show loading state until the complete
+report arrives. Filter changes cancel obsolete requests for both stages. The
+server may cache observation inputs for up to 60 seconds by default; set
+`DASHBOARD_CACHE_SECONDS=0` on the API to disable that cache. Latest-observation
+timestamps use the database's transactionally maintained read table.
+
 - Initial dates cover the last ten completed days in `Pacific/Pago_Pago`. Reporting periods never silently move to an older, better-covered window.
 - Default station selection uses the backend's active rainfall network. Explicit selections send canonical station codes, not display names. Reset restores the default network and current completed ten-day window.
 - Date, station, refresh, and reset controls request a new combined report. Rapid changes are coalesced; obsolete requests are aborted and cannot overwrite the current selection. Old report values are cleared while the new selection loads.

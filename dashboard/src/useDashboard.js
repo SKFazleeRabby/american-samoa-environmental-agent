@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { loadCatalog, loadReport } from './api.js';
+import { loadCatalog, loadCurrentConditions, loadReport } from './api.js';
 
 export function useDashboard({ dates, selected, revision }) {
   const [report, setReport] = useState(null);
+  const [preview, setPreview] = useState(null);
   const [catalog, setCatalog] = useState([]);
   const [error, setError] = useState('');
   const [catalogError, setCatalogError] = useState('');
@@ -20,9 +21,14 @@ export function useDashboard({ dates, selected, revision }) {
   useEffect(() => {
     const controller = new AbortController();
     let current = true;
-    setLoading(true); setReport(null); setError('');
+    setLoading(true); setReport(null); setPreview(null); setError('');
     // Coalesce rapid filter changes and avoid a duplicate StrictMode development request.
     const timer = setTimeout(() => {
+      // Show current measurements while historical panels finish. The full
+      // report remains authoritative, including for exports and errors.
+      loadCurrentConditions({ dates, selected }, { signal: controller.signal })
+        .then(data => { if (current) setPreview(data); })
+        .catch(() => {}); // Older servers can still supply the complete report.
       loadReport({ dates, selected }, { signal: controller.signal }).then(data => {
         if (current) setReport(data);
       }).catch(e => { if (current && e.name !== 'AbortError') setError(e.message); })
@@ -31,5 +37,5 @@ export function useDashboard({ dates, selected, revision }) {
     return () => { current = false; clearTimeout(timer); controller.abort(); };
   }, [dates.start, dates.end, selected, revision]);
 
-  return { report, catalog, loading, error, catalogError };
+  return { report, preview, catalog, loading, error, catalogError };
 }

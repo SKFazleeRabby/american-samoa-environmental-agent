@@ -38,6 +38,13 @@ docker compose up -d --build
 
 The root `compose.yaml` is the only deployment configuration:
 
+Initial table creation also applies `003_dashboard_reads.sql`: an indexed daily
+read table and a small latest-observation table, maintained transactionally by
+database triggers. Existing observations are backfilled once while writes are
+briefly blocked; repeat startup does not repeat the backfill. No source readings
+are removed or modified. Run `python scripts/create_tables.py` with the normal
+database configuration to apply this migration outside Compose.
+
 | Service | Purpose | Lifecycle |
 | --- | --- | --- |
 | `db` | Upstream PostgreSQL 17 + TimescaleDB image | Stays running; persistent database volume |

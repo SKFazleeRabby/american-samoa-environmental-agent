@@ -46,6 +46,8 @@ class Settings(BaseSettings):
     api_chat_max_sessions: int = Field(default=128, ge=1, le=10000)
     api_chat_session_ttl_seconds: int = Field(default=3600, ge=60, le=86400)
     api_chat_max_turns: int = Field(default=50, ge=1, le=500)
+    dashboard_cache_seconds: int = Field(default=60, ge=0, le=300)
+    dashboard_cache_max_entries: int = Field(default=16, ge=1, le=128)
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8", extra="ignore"

@@ -1,7 +1,8 @@
 """Read-only, bounded queries for dashboard sensor summaries and timestamps."""
 from datetime import date
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
+from ai_drought_agent.app.database.repositories.dashboard_reads import has_read_models, timestamp_envelope
 
 from ai_drought_agent.app.database.connection import database
 from ai_drought_agent.app.database.models import Observation, Station, Variable
@@ -20,6 +21,7 @@ class DashboardRepository:
             .select_from(Observation).join(Station).join(Variable)
             .where(Station.code.in_(codes), Variable.code.in_(variables),
                    Observation.local_date.between(start, end), Observation.usable(),
+                   *timestamp_envelope(start, end),
                    Observation.value.between(-1e308, 1e308))
             .group_by(Station.code, Variable.code, Variable.unit,
                       Observation.local_date, Observation.interval_seconds)
@@ -28,6 +30,15 @@ class DashboardRepository:
             return [dict(row) for row in session.execute(statement).mappings()]
 
     def latest_updates(self, codes: list[str]):
+        with self.session_factory() as session:
+            if has_read_models(session):
+                return [dict(row) for row in session.execute(text('''
+                    SELECT s.code AS station_code, v.code AS variable_code, v.unit,
+                        d.observed_at AS latest_observed_at, d.local_date AS latest_local_date
+                    FROM dashboard_latest_observations d
+                    JOIN stations s ON s.id=d.station_id JOIN variables v ON v.id=d.variable_id
+                    WHERE s.code=ANY(:codes) ORDER BY v.code, s.code
+                '''), {'codes': codes}).mappings()]
         ranked = (
             select(Station.code.label("station_code"), Variable.code.label("variable_code"), Variable.unit,
                    Observation.observed_at.label("latest_observed_at"),

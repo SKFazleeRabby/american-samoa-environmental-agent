@@ -1,5 +1,6 @@
 from datetime import date, datetime
-from sqlalchemy import extract, func, select
+from sqlalchemy import extract, func, select, text
+from ai_drought_agent.app.database.repositories.dashboard_reads import has_read_models
 from ai_drought_agent.app.database.connection import database
 from ai_drought_agent.app.database.models import Observation, Station, Variable
 
@@ -83,6 +84,12 @@ class ObservationRepository:
     def list_daily_station_codes(self, variable_code: str) -> list[str]:
         stmt = _daily_observations((Station.code,), variable_code).distinct().order_by(Station.code)
         with database.session() as session:
+            if has_read_models(session):
+                return list(session.scalars(text('''
+                    SELECT DISTINCT s.code FROM dashboard_daily_observations d
+                    JOIN stations s ON s.id=d.station_id JOIN variables v ON v.id=d.variable_id
+                    WHERE v.code=:variable ORDER BY s.code
+                '''), {'variable': variable_code}))
             return list(session.scalars(stmt))
 
     def get_multi_station_daily_observations(
@@ -93,6 +100,13 @@ class ObservationRepository:
             Station.code.in_(station_codes), Observation.local_date.between(start, end),
         )
         with database.session() as session:
+            if has_read_models(session):
+                return [dict(row) for row in session.execute(text('''
+                    SELECT s.code AS station_code, d.local_date, d.value, v.unit
+                    FROM dashboard_daily_observations d
+                    JOIN stations s ON s.id=d.station_id JOIN variables v ON v.id=d.variable_id
+                    WHERE s.code=ANY(:codes) AND v.code=:variable AND d.local_date BETWEEN :start AND :end
+                '''), {'codes': station_codes, 'variable': variable_code, 'start': start, 'end': end}).mappings()]
             return [dict(row) for row in session.execute(stmt).mappings()]
 
     def get_latest(self, station_code: str, variable_code: str) -> dict | None:

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { loadCatalog, loadReport, loadStationCsv, reportQuery } from '../src/api.js';
+import { loadCatalog, loadCurrentConditions, loadReport, loadStationCsv, reportQuery } from '../src/api.js';
 
 const filters = { dates: { start: '2025-09-01', end: '2025-09-30' }, selected: null };
 const payload = () => ({ metadata: { station_codes: ['A'] }, overview: { metrics: [] }, rainfall: { points: [] },
@@ -65,4 +65,19 @@ test('CSV export requests the backend using the same selected stations and dates
 test('catalog failure is distinguishable from an empty catalog', async () => {
   assert.deepEqual(await loadCatalog({ fetchImpl: async () => Response.json([]) }), []);
   await assert.rejects(loadCatalog({ fetchImpl: async () => Response.json({ error: true }) }), /unexpected format/);
+});
+
+test('current conditions load independently with exact scope and preserve gaps and zero', async () => {
+  const fixture = { metadata: { station_codes: ['A'] }, metrics: [
+    { code: 'rainfall', value: null }, { code: 'air_temperature', value: 0 },
+  ] };
+  const result = await loadCurrentConditions({ ...filters, selected: ['A'] }, { fetchImpl: async url => {
+    assert.match(url, /^\/api\/v1\/dashboard\/current\?/);
+    const query = new URLSearchParams(url.split('?')[1]);
+    assert.equal(query.get('start_date'), filters.dates.start);
+    assert.deepEqual(query.getAll('station_codes'), ['A']);
+    return Response.json(fixture);
+  } });
+  assert.deepEqual(result, fixture);
+  await assert.rejects(loadCurrentConditions(filters, { fetchImpl: async () => Response.json({}) }), /API contract/);
 });
