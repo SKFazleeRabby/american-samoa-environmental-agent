@@ -20,7 +20,7 @@ from ai_drought_agent.app.services.retrieval_service import EvidenceLedger
 
 
 DROUGHT_SKILL = "/skills/drought-assessment/SKILL.md"
-DEFAULT_MCP_URL = "http://localhost:8001/mcp"
+DEFAULT_MCP_URL = settings.mcp_server_url
 
 
 class AnalyticsAgent:

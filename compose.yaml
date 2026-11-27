@@ -28,6 +28,52 @@ x-ingestion: &ingestion
     - ./database/sources:/app/database/sources:ro
     - ./outputs/ingestion:/app/outputs/ingestion
 
+x-agent: &agent
+  image: ai-drought-rag:local
+  pull_policy: build
+  build:
+    context: .
+    dockerfile: docker/rag.Dockerfile
+  init: true
+  restart: unless-stopped
+  logging: *logging
+  extra_hosts:
+    - "host.docker.internal:host-gateway"
+
+x-agent-environment: &agent-environment
+  <<: *database-environment
+  JETSTREAM_API: ${JETSTREAM_API:-}
+  JETSTREAM_BASE_URL: ${JETSTREAM_BASE_URL:-https://llm.jetstream-cloud.org/api/}
+  OPENAI_API: ${OPENAI_API:-}
+  OPENAI_API_KEY: ${OPENAI_API_KEY:-${OPENAI_API:-}}
+  CLAUDE_API: ${CLAUDE_API:-}
+  ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-${CLAUDE_API:-}}
+  GEMINI_API: ${GEMINI_API:-}
+  GOOGLE_API_KEY: ${GOOGLE_API_KEY:-${GEMINI_API:-}}
+  MODEL_PROVIDER: ${MODEL_PROVIDER:-jetstream}
+  LOW_MODEL: ${LOW_MODEL:-gpt-oss-120b}
+  MEDIUM_MODEL: ${MEDIUM_MODEL:-gpt-oss-120b}
+  HIGH_MODEL: ${HIGH_MODEL:-gpt-oss-120b}
+  ROUTER_EFFORT: ${ROUTER_EFFORT:-low}
+  EXPLORE_EFFORT: ${EXPLORE_EFFORT:-medium}
+  ANALYTICS_EFFORT: ${ANALYTICS_EFFORT:-medium}
+  RESEARCH_EFFORT: ${RESEARCH_EFFORT:-high}
+  ANSWER_EFFORT: ${ANSWER_EFFORT:-medium}
+  JUDGE_EFFORT: ${JUDGE_EFFORT:-medium}
+  BRAVE_SEARCH_API_KEY: ${BRAVE_SEARCH_API_KEY:-}
+  MAX_AGENT_STEPS: ${MAX_AGENT_STEPS:-15}
+  MAX_RETRIES: ${MAX_RETRIES:-2}
+  MAX_ROWS: ${MAX_ROWS:-10000}
+  QUERY_TIMEOUT_SECONDS: ${QUERY_TIMEOUT_SECONDS:-30}
+  MCP_SERVER_URL: http://mcp:8001/mcp
+  RAG_ENABLED: ${RAG_ENABLED:-false}
+  RAG_EMBEDDING_BASE_URL: ${RAG_DOCKER_EMBEDDING_BASE_URL:-${RAG_EMBEDDING_BASE_URL:-https://api.openai.com/v1}}
+  RAG_EMBEDDING_API_KEY: ${RAG_EMBEDDING_API_KEY:-}
+  RAG_EMBEDDING_MODEL: ${RAG_EMBEDDING_MODEL:-text-embedding-3-small}
+  RAG_EMBEDDING_DIMENSIONS: ${RAG_EMBEDDING_DIMENSIONS:-1536}
+  RAG_TOP_K: ${RAG_TOP_K:-6}
+  RAG_CONTEXT_MAX_CHARS: ${RAG_CONTEXT_MAX_CHARS:-18000}
+
 services:
   db:
     image: timescale/timescaledb:latest-pg17@sha256:2f5e6969faa5cd7f4b075d65f124e30dc50d456b7b807e5c1acd9d51ba7df51c
@@ -73,6 +119,83 @@ services:
       ingest:
         condition: service_completed_successfully
     command: [python, scripts/download_gap_data.py]
+
+  rag-init:
+    image: ai-drought-rag:local
+    pull_policy: build
+    build:
+      context: .
+      dockerfile: docker/rag.Dockerfile
+    init: true
+    restart: "no"
+    logging: *logging
+    environment:
+      <<: *database-environment
+      RAG_ENABLED: ${RAG_ENABLED:-false}
+      RAG_CORPUS_ROOT: /app/knowledge_base/referenced_papers
+      RAG_EMBEDDING_BASE_URL: ${RAG_DOCKER_EMBEDDING_BASE_URL:-${RAG_EMBEDDING_BASE_URL:-https://api.openai.com/v1}}
+      RAG_EMBEDDING_API_KEY: ${RAG_EMBEDDING_API_KEY:-}
+      RAG_EMBEDDING_MODEL: ${RAG_EMBEDDING_MODEL:-text-embedding-3-small}
+      RAG_EMBEDDING_DIMENSIONS: ${RAG_EMBEDDING_DIMENSIONS:-1536}
+      JETSTREAM_API: ""
+      OPENAI_API: ""
+      CLAUDE_API: ""
+      GEMINI_API: ""
+      MODEL_PROVIDER: openai
+      LOW_MODEL: unused
+      MEDIUM_MODEL: unused
+      HIGH_MODEL: unused
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - type: bind
+        source: ${RAG_CORPUS_ROOT:-./knowledge_base/referenced_papers}
+        target: /app/knowledge_base/referenced_papers
+        read_only: true
+        bind:
+          create_host_path: false
+      - ./.rag:/app/.rag
+    depends_on:
+      ingest:
+        condition: service_completed_successfully
+
+  mcp:
+    <<: *agent
+    environment:
+      <<: *agent-environment
+      MCP_HOST: 0.0.0.0
+    command: [python, -m, ai_drought_agent.mcp_server.server]
+    expose: ["8001"]
+    depends_on:
+      rag-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: [CMD, python, -c, "import socket; socket.create_connection(('127.0.0.1', 8001), timeout=2).close()"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+
+  api:
+    <<: *agent
+    environment:
+      <<: *agent-environment
+      API_CORS_ORIGINS: ${API_CORS_ORIGINS:-["http://localhost:5173","http://127.0.0.1:5173"]}
+      API_CHAT_MAX_SESSIONS: ${API_CHAT_MAX_SESSIONS:-128}
+      API_CHAT_SESSION_TTL_SECONDS: ${API_CHAT_SESSION_TTL_SECONDS:-3600}
+      API_CHAT_MAX_TURNS: ${API_CHAT_MAX_TURNS:-50}
+    command: [uvicorn, api.main:app, --host, 0.0.0.0, --port, "8000", --workers, "1"]
+    ports:
+      - "127.0.0.1:${API_PORT:-8000}:8000"
+    depends_on:
+      mcp:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3).close()"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
 
   pgadmin:
     image: dpage/pgadmin4:9.19.0

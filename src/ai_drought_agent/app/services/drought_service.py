@@ -163,23 +163,10 @@ class DroughtService:
         }
 
     def historical_comparison(self, daily_mm: dict[date, float], start: date, end: date) -> dict:
-        duration = end - start
+        windows = self.historical_rainfall_windows(daily_mm, start, end)
         calendar_months = start.day == 1 and end == _month_end(end.year, end.month)
-        months = (end.year - start.year) * 12 + end.month - start.month + 1
         observed, missing_days = self._rainfall_total(daily_mm, start, end)
-        totals = []
-        for year in range(BASELINE_START_YEAR, BASELINE_END_YEAR + 1):
-            if calendar_months:
-                historical_end = _month_end(year, end.month)
-                historical_start = _month_start(historical_end, months)
-            else:
-                if end.day > monthrange(year, end.month)[1]:
-                    continue
-                historical_end = end.replace(year=year)
-                historical_start = historical_end - duration
-            total, _ = self._rainfall_total(daily_mm, historical_start, historical_end)
-            if total is not None:
-                totals.append(total)
+        totals = [window["rainfall_mm"] for window in windows if window["rainfall_mm"] is not None]
 
         normal = mean(totals) if totals else None
         percentile = self.percentile(totals, observed) if observed is not None and totals else None
@@ -199,6 +186,26 @@ class DroughtService:
             ),
             "percentile": percentile,
         }
+
+    def historical_rainfall_windows(self, daily_mm: dict[date, float], start: date, end: date) -> list[dict]:
+        """Expose the same matched baseline windows used by historical_comparison for charts."""
+        duration = end - start
+        calendar_months = start.day == 1 and end == _month_end(end.year, end.month)
+        months = (end.year - start.year) * 12 + end.month - start.month + 1
+        windows = []
+        for year in range(BASELINE_START_YEAR, BASELINE_END_YEAR + 1):
+            if calendar_months:
+                historical_end = _month_end(year, end.month)
+                historical_start = _month_start(historical_end, months)
+            else:
+                if end.day > monthrange(year, end.month)[1]:
+                    continue
+                historical_end = end.replace(year=year)
+                historical_start = historical_end - duration
+            total, missing = self._rainfall_total(daily_mm, historical_start, historical_end)
+            windows.append({"year": year, "start_date": historical_start, "end_date": historical_end,
+                            "rainfall_mm": total, "missing_days": missing})
+        return windows
 
     def spi_report(self, daily_mm: dict[date, float], ending_month: date) -> dict:
         end = _month_end(ending_month.year, ending_month.month)

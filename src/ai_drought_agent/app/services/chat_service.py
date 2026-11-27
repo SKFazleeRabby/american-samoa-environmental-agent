@@ -1,0 +1,119 @@
+"""Bounded, process-local conversations around the existing routed agent graph."""
+from dataclasses import dataclass, field
+import logging
+from threading import Lock
+from time import monotonic
+from uuid import UUID, uuid4
+
+from langchain_core.messages import AIMessage, HumanMessage
+
+from ai_drought_agent.app.agents.schemas.answer import ChatAnswer
+
+
+class ChatError(Exception):
+    def __init__(self, status_code, detail):
+        self.status_code = status_code
+        self.detail = detail
+        super().__init__(detail)
+
+
+@dataclass
+class Conversation:
+    last_used: float
+    messages: list = field(default_factory=list)
+    turns: int = 0
+    lock: Lock = field(default_factory=Lock)
+
+
+def chat_workflow():
+    from ai_drought_agent.app.graph.workflow import builder
+
+    # History is committed only after successful turns. Do not share the CLI's
+    # global checkpoint store or persist half-completed requests in a session.
+    return builder.compile(checkpointer=None)
+
+
+class ChatService:
+    def __init__(self, *, workflow_factory=chat_workflow, max_sessions=128,
+                 ttl_seconds=3600, max_turns=50, recursion_limit=32, clock=monotonic):
+        self.workflow_factory = workflow_factory
+        self.max_sessions = max_sessions
+        self.ttl_seconds = ttl_seconds
+        self.max_turns = max_turns
+        self.recursion_limit = recursion_limit
+        self.clock = clock
+        self._sessions = {}
+        self._registry_lock = Lock()
+        self._workflow_lock = Lock()
+        self._workflow = None
+
+    def _get_workflow(self):
+        with self._workflow_lock:
+            if self._workflow is None:
+                self._workflow = self.workflow_factory()
+            return self._workflow
+
+    def _checkout(self, conversation_id):
+        with self._registry_lock:
+            now = self.clock()
+            expired = [key for key, session in self._sessions.items()
+                       if now - session.last_used >= self.ttl_seconds and not session.lock.locked()]
+            for key in expired:
+                del self._sessions[key]
+            if conversation_id is None:
+                if len(self._sessions) >= self.max_sessions:
+                    raise ChatError(503, 'Chat capacity is currently full. Try again later.')
+                conversation_id = uuid4()
+                session = Conversation(last_used=now)
+                self._sessions[conversation_id] = session
+            else:
+                session = self._sessions.get(conversation_id)
+                if session is None:
+                    raise ChatError(404, 'Conversation not found or expired. Start a new conversation.')
+            if not session.lock.acquire(blocking=False):
+                raise ChatError(409, 'A message is already being processed in this conversation.')
+            return conversation_id, session
+
+    def send(self, message: str, conversation_id: UUID | None = None):
+        identifier, session = self._checkout(conversation_id)
+        try:
+            if session.turns >= self.max_turns:
+                raise ChatError(409, 'Conversation turn limit reached. Start a new conversation.')
+            inputs = {'messages': [*session.messages, HumanMessage(content=message)]}
+            try:
+                state = self._get_workflow().invoke(inputs, config={'recursion_limit': self.recursion_limit})
+                if state.get('chat_answer') is not None:
+                    answer = ChatAnswer.model_validate(state['chat_answer'])
+                else:
+                    last = state.get('messages', [])[-1]
+                    if not isinstance(last, AIMessage):
+                        raise RuntimeError('Agent did not return an assistant response')
+                    answer = ChatAnswer(content=last.text)
+                if not answer.content.strip():
+                    raise RuntimeError('Agent returned an empty response')
+                route = state.get('route')
+                route = route.get('route') if isinstance(route, dict) else getattr(route, 'route', None)
+            except Exception as exc:
+                logging.getLogger(__name__).warning('Chat agent unavailable: %s', type(exc).__name__)
+                # A failed turn must not poison the next follow-up or retain a
+                # newly allocated session whose ID the client never received.
+                if not session.turns:
+                    with self._registry_lock:
+                        self._sessions.pop(identifier, None)
+                raise ChatError(503, 'The AI agent is temporarily unavailable. Please try again.') from None
+            session.messages = [*inputs['messages'], AIMessage(content=answer.content)]
+            session.turns += 1
+            return {'conversation_id': identifier, 'answer': answer, 'route': route}
+        finally:
+            with self._registry_lock:
+                session.last_used = self.clock()
+                session.lock.release()
+
+    def delete(self, conversation_id: UUID):
+        with self._registry_lock:
+            session = self._sessions.get(conversation_id)
+            if session is None:
+                raise ChatError(404, 'Conversation not found or expired.')
+            if session.lock.locked():
+                raise ChatError(409, 'A message is already being processed in this conversation.')
+            del self._sessions[conversation_id]

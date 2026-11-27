@@ -33,6 +33,7 @@ class Settings(BaseSettings):
     max_retries: int = 2
     max_rows: int = 10000
     query_timeout_seconds: int = 30
+    mcp_server_url: str = 'http://localhost:8001/mcp'
     rag_enabled: bool = False
     rag_corpus_root: str = "knowledge_base/referenced_papers"
     rag_embedding_base_url: str = "https://api.openai.com/v1"
@@ -41,6 +42,10 @@ class Settings(BaseSettings):
     rag_embedding_dimensions: int = Field(default=1536, ge=1, le=16000)
     rag_top_k: int = Field(default=6, ge=1, le=10)
     rag_context_max_chars: int = Field(default=18000, ge=100, le=40000)
+    api_cors_origins: list[str] = Field(default_factory=lambda: ["http://localhost:5173", "http://127.0.0.1:5173"])
+    api_chat_max_sessions: int = Field(default=128, ge=1, le=10000)
+    api_chat_session_ttl_seconds: int = Field(default=3600, ge=60, le=86400)
+    api_chat_max_turns: int = Field(default=50, ge=1, le=500)
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8", extra="ignore"

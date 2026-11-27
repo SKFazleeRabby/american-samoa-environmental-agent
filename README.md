@@ -1,6 +1,6 @@
-# American Samoa Drought Agent
+# American Samoa Environmental Agent
 
-A Python agent for exploring environmental monitoring data from American Samoa. Ask questions about stations, variables, or observations in plain language, or request a daily time series or a chart comparing two variables at one station. The agent uses observations from PostgreSQL and returns charts as Plotly JSON for rendering in a client.
+An AI-powered environmental intelligence platform for American Samoa, combining monitoring data and scientific literature for conversational data exploration, analysis, interactive visualization, and evidence-based insights. The agent uses observations from PostgreSQL and returns charts as Plotly JSON for rendering in a client.
 
 ## What you can do
 
@@ -23,13 +23,25 @@ in `.env`, then start the database, pgAdmin and data initialization from the roo
 
 ```sh
 docker compose up -d --build
-docker compose logs -f ingest gap-fill
+docker compose logs -f ingest gap-fill rag-init
 ```
 
 PostgreSQL and [pgAdmin](http://localhost:5050) remain live after the import and gap
 jobs finish. Run `docker compose ps -a` to inspect health and job exit statuses.
 pgAdmin uses `PGADMIN_DEFAULT_EMAIL` / `PGADMIN_DEFAULT_PASSWORD` for its web login;
 the saved **Drought Database** connection uses your `db_user` / `db_password`.
+
+Initial table creation also installs pgvector and creates the RAG tables. When
+`RAG_ENABLED=true`, the `rag-init` job indexes complete PDFs after `ingest` succeeds.
+Unchanged documents are skipped on subsequent starts. Configure the embedding
+endpoint, key, model and dimensions in `.env`; no separate RAG setup command is needed.
+For a host Ollama server, set `RAG_EMBEDDING_BASE_URL=http://localhost:11434/v1`,
+`RAG_DOCKER_EMBEDDING_BASE_URL=http://host.docker.internal:11434/v1`,
+`RAG_EMBEDDING_API_KEY=ollama-local`, `RAG_EMBEDDING_MODEL=nomic-embed-text` and
+`RAG_EMBEDDING_DIMENSIONS=768`. The host server must be reachable from Docker and
+have that model installed. In production, configure your reachable HTTPS embedding
+service instead. Mount the corpus/manifest at `RAG_CORPUS_ROOT`; reports are saved
+under `.rag/`. The host and Docker aliases for the same local model share an index.
 
 From the repository root, install the locked dependencies and copy the environment template:
 
@@ -51,6 +63,13 @@ On macOS or Linux, use `cp .env.example .env` for the second command. Edit `.env
 Keep real credentials and connection strings in your local `.env` or shell environment.
 
 ## Run the agent
+
+Frontend chatboxes can call `POST /api/v1/chat` on the existing FastAPI server.
+Send `{"message":"your question"}` and reuse the returned `conversation_id` for
+follow-ups. Responses include Markdown answers and Plotly figures. See the
+[chat API examples and session behavior](src/api/README.md#agent-chat).
+`docker compose up -d --build` starts the API and its internal MCP dependency after
+database/RAG initialization; the default API URL is `http://127.0.0.1:8000`.
 
 Start the MCP server in one terminal:
 
@@ -82,6 +101,17 @@ uv run python scripts/test_visualization_agent.py "Plot daily temperature at NST
 
 Run it without a question to exercise both built-in examples, including a temperature–humidity scatter plot. The script writes Plotly figure JSON to standard output. Both examples require matching observations in the database.
 
+## Run a question bank
+
+Run the CSV questions through the agent and save answers, tool usage, LLM call counts, tokens, and configurable cost estimates:
+
+```sh
+uv run python scripts/run_system_tests.py --limit 3
+uv run python scripts/run_system_tests.py --resume
+```
+
+Results are saved to `outputs/system-tests/system-test-results.csv`. Start the MCP server as described above. See the [batch runner instructions](docs/system-test-runner.md) for running all 200 questions, pricing, filters, logs, and context options.
+
 ## Tests
 
 ```sh
@@ -92,6 +122,10 @@ These focused tests use fixtures or mocks in place of live services. Run `uv run
 
 ## Repository layout
 
+Start the dashboard frontend and backend together with `python run_dashboard.py` from the repository root. See the [dashboard instructions](dashboard/README.md) for dependencies and port options. Press Ctrl+C to stop both services.
+
+The database-backed [dashboard FastAPI service](src/api/README.md) can also run separately with `uv run uvicorn api.main:app --app-dir src --host 127.0.0.1 --port 8000`. Its interactive endpoint documentation is at `/docs`.
+
 For the local-document research implementation, follow the [RAG bootcamp (Days 15–19)](docs/rag-bootcamp.md), [implementation reference](docs/rag-implementation.md), and [complete source companion](docs/rag-solution-source.md). Setup, extraction dry runs, and ingestion use `scripts/rag.py`; online retrieval is disabled until configured.
 
 | Path | Contents |
@@ -100,3 +134,9 @@ For the local-document research implementation, follow the [RAG bootcamp (Days 1
 | [`src/ai_drought_agent/mcp_server/`](src/ai_drought_agent/mcp_server/) | MCP server and environmental data tools |
 | [`scripts/`](scripts/) | Chat clients and visualization examples |
 | [`tests/`](tests/) | Analytics, visualization, database, and model checks |
+
+## License
+
+The project's original source code is licensed under the [MIT License](LICENSE).
+Third-party dependencies, datasets, and referenced publications retain their own
+licenses and terms.

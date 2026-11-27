@@ -54,12 +54,24 @@ def test_compose_resolves_independent_admin_and_ordered_import_jobs(tmp_path):
     assert result.returncode == 0, result.stderr
     config = json.loads(result.stdout)
     services = config['services']
-    assert set(services) == {'db', 'ingest', 'gap-fill', 'pgadmin'}
+    assert set(services) == {'db', 'ingest', 'gap-fill', 'pgadmin', 'rag-init', 'mcp', 'api'}
     assert 'build' not in services['db'] and 'build' not in services['pgadmin']
     assert services['pgadmin']['image'] == 'dpage/pgadmin4:9.19.0'
     assert set(services['pgadmin']['depends_on']) == {'db'}
     assert services['gap-fill']['depends_on']['ingest']['condition'] == 'service_completed_successfully'
     assert services['ingest']['command'][-1] == '--skip-gap-download'
+    rag = services['rag-init']
+    assert rag['depends_on']['ingest']['condition'] == 'service_completed_successfully'
+    assert rag['environment']['DB_HOST'] == 'db'
+    assert rag['environment']['DB_PORT'] == '5432'
+    assert rag['environment']['DATABASE_URL'] == ''
+    assert rag['environment']['RAG_CORPUS_ROOT'] == '/app/knowledge_base/referenced_papers'
+    assert any(v['target'] == '/app/knowledge_base/referenced_papers' and v['read_only'] for v in rag['volumes'])
+    assert services['mcp']['depends_on']['rag-init']['condition'] == 'service_completed_successfully'
+    assert services['api']['depends_on']['mcp']['condition'] == 'service_healthy'
+    assert services['api']['environment']['MCP_SERVER_URL'] == 'http://mcp:8001/mcp'
+    assert services['api']['environment']['DB_HOST'] == 'db'
+    assert services['api']['command'][-2:] == ['--workers', '1']
     assert 'HCDP_API' not in services['ingest']['environment']
     assert services['gap-fill']['environment']['HCDP_API'] == 'test-api-token'
     assert services['pgadmin']['environment']['DB_NAME'] == 'historical'

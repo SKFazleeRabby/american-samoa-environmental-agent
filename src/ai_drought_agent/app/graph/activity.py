@@ -1,5 +1,6 @@
 from collections.abc import Iterator
 from typing import TypedDict
+from uuid import uuid4
 
 from langchain.agents.middleware import AgentMiddleware
 from langgraph.config import get_stream_writer
@@ -13,6 +14,17 @@ class ActivityEvent(TypedDict):
 
 def activity(name: str) -> None:
     get_stream_writer()({"activity": name})
+
+
+def direct_tool_activity(name: str, phase: str = "start", call_id: str | None = None) -> str:
+    """Expose direct MCP calls that do not pass through LangChain tool callbacks."""
+    identifier = call_id or str(uuid4())
+    try:
+        writer = get_stream_writer()
+    except RuntimeError:
+        return identifier
+    writer({"activity": "tool", "tool": name, "transport": "mcp_direct", "phase": phase, "call_id": identifier})
+    return identifier
 
 
 class ToolActivityMiddleware(AgentMiddleware):
@@ -38,6 +50,8 @@ def stream_graph_activity(graph, inputs: dict, config: dict) -> Iterator[Activit
         if mode == "custom" and isinstance(payload, dict):
             name = payload.get("activity")
             if name in ("tool", "skill"):
+                if payload.get("phase", "start") != "start":
+                    continue
                 tool = payload.get(name)
                 if isinstance(tool, str) and tool.replace("-", "_").isidentifier():
                     yield {"activity": name, "node": tool, "namespace": node_path}

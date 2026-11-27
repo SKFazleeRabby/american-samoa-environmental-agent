@@ -69,7 +69,15 @@ class VisualizationAgent:
         self.client = client
 
     async def _call(self, name: str, **arguments):
-        return (await self.client.call_tool(name, arguments)).data
+        from ai_drought_agent.app.graph.activity import direct_tool_activity
+        call_id = direct_tool_activity(name)
+        try:
+            result = (await self.client.call_tool(name, arguments)).data
+        except BaseException:
+            direct_tool_activity(name, "error", call_id)
+            raise
+        direct_tool_activity(name, "end", call_id)
+        return result
 
     async def ainvoke(self, question: str, history: list[BaseMessage] | None = None) -> VisualizationAnswer:
         async with ModelFactory.async_session():

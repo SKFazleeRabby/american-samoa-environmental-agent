@@ -11,11 +11,28 @@ import pytest
 
 SCRIPTS = Path(__file__).resolve().parents[1] / 'scripts'
 sys.path.insert(0, str(SCRIPTS))
-from download_gap_data import HCDPClient, aggregate, main as download_gaps, missing_days, utc_bounds
+from download_gap_data import HCDPClient, aggregate, download_start, main as download_gaps, missing_days, utc_bounds
 from import_historical import import_data
 from ingestion_common import ROOT, database_url, number, station_code
 
 DAY = date(2026, 8, 1)
+
+
+def test_initial_table_creation_includes_rag_schema():
+    import create_tables
+
+    connection = MagicMock()
+    engine = MagicMock()
+    engine.begin.return_value.__enter__.return_value = connection
+    with patch.object(create_tables, 'database_url', return_value='postgresql+psycopg://test'), \
+            patch.object(create_tables, 'create_engine', return_value=engine), \
+            patch.object(create_tables.Base.metadata, 'create_all'):
+        create_tables.create_tables()
+    ddl = '\n'.join(call.args[0] for call in connection.exec_driver_sql.call_args_list)
+    assert 'CREATE EXTENSION IF NOT EXISTS vector' in ddl
+    assert 'CREATE TABLE IF NOT EXISTS rag_documents' in ddl
+    assert 'CREATE TABLE IF NOT EXISTS rag_chunks' in ddl
+    engine.dispose.assert_called_once()
 
 
 def readings(value=1.0, count=288):
@@ -323,3 +340,55 @@ def test_retry_logs_and_final_errors_redact_token(caplog):
     assert 'retry_in=1.0s' in caplog.text and 'attempt=2/2' in caplog.text
     assert 'secret-token' not in caplog.text and 'secret-token' not in str(caught.value)
     assert '[REDACTED]' in caplog.text and 'TLS error' in str(caught.value)
+
+
+def test_forward_start_uses_latest_usable_daily_value():
+    conn = MagicMock()
+    conn.execute.return_value.fetchone.return_value = {'latest': date(2026, 8, 8)}
+    assert download_start(conn, {'station_id': 1, 'variable_id': 2}) == (date(2026, 8, 9), date(2026, 8, 8))
+    sql, params = conn.execute.call_args.args
+    assert 'max(local_date)' in sql and 'interval_seconds=86400' in sql
+    assert "quality_flag NOT IN ('invalid','missing')" in sql
+    assert "value > '-Infinity'" in sql and "value < 'Infinity'" in sql
+    assert params == (1, 2)
+    conn.execute.return_value.fetchone.return_value = {'latest': None}
+    assert download_start(conn, {'station_id': 1, 'variable_id': 2}) == (None, None)
+
+
+def test_explicit_start_preserves_historical_backfill():
+    conn = MagicMock()
+    assert download_start(conn, {'station_id': 1, 'variable_id': 2}, DAY) == (DAY, None)
+    conn.execute.assert_not_called()
+
+
+def test_default_update_keeps_variable_watermarks_separate_and_skips_current_series(tmp_path):
+    connection = MagicMock()
+    conn = connection.__enter__.return_value
+    latest = {1: date(2026, 8, 8), 2: date(2026, 8, 1), 3: date(2026, 8, 10)}
+
+    def execute(sql, params=None):
+        if 'max(local_date)' in sql:
+            result = MagicMock()
+            result.fetchone.return_value = {'latest': latest[params[1]]}
+            return result
+        return []
+
+    conn.execute.side_effect = execute
+    sources = [dict(station_code='Aasu Uh', station_id=1, variable_id=i,
+                    variable_code=code, source_station_code='1312',
+                    source_variable_code=code, aggregation='mean')
+               for i, code in enumerate(('air_temp', 'precipitation', 'solar_radiation'), 1)]
+    report = tmp_path / 'forward.json'
+    with patch('download_gap_data.configure'), \
+         patch('download_gap_data.setting', side_effect=lambda name, default='': default), \
+         patch('download_gap_data.connect', return_value=connection), \
+         patch('download_gap_data.source_rows', return_value=sources), \
+         patch('download_gap_data.missing_days', return_value=[]) as missing, \
+         patch.object(HCDPClient, 'fetch') as fetch:
+        assert download_gaps(['--dry-run', '--end', '2026-08-10', '--report', str(report)]) == 0
+    assert [call.args[2] for call in missing.call_args_list] == [date(2026, 8, 9), date(2026, 8, 2)]
+    fetch.assert_not_called()
+    result = json.loads(report.read_text())
+    assert result['mode'] == 'forward_update'
+    assert [source['latest_usable_date'] for source in result['sources']] == ['2026-08-08', '2026-08-01', '2026-08-10']
+    assert result['sources'][-1]['missing_days'] == 0

@@ -1,0 +1,239 @@
+from datetime import UTC, date, datetime
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine, event
+from sqlalchemy.orm import Session
+from sqlalchemy.pool import StaticPool
+
+from api.dependencies import get_dashboard_service
+from api.main import create_app
+from ai_drought_agent.app.database.connection import database
+from ai_drought_agent.app.database.models import Base, Observation, Station, Variable
+from ai_drought_agent.app.database.repositories.dashboard_repository import DashboardRepository
+from ai_drought_agent.app.services.dashboard_service import DashboardService
+
+
+PARAMS = {"start_date": "2025-01-01", "end_date": "2025-01-03"}
+
+
+@pytest.fixture
+def api_db(monkeypatch):
+    engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    Base.metadata.create_all(engine)
+    factory = lambda: Session(engine)
+    monkeypatch.setattr(database, "session", factory)
+    with factory() as session:
+        for station_id, code, status in [(1, "A", "active"), (2, "B", "active"), (3, "Retired", "inactive"), (4, "NoRain", "active")]:
+            session.add(Station(id=station_id, code=code, name=f"Station {code}", status=status,
+                                timezone="Pacific/Pago_Pago", category="weather", latitude=-14.3, longitude=-170.7))
+        session.add_all([
+            Variable(id=1, code="precipitation", name="Rainfall", unit="mm", aggregation="sum"),
+            Variable(id=2, code="air_temperature", name="Air temperature", unit="C", aggregation="mean"),
+            Variable(id=3, code="soil_moisture", name="Soil moisture", unit="%", aggregation="mean"),
+        ])
+        for station, values in [(1, [10, 0, 5]), (2, [20, None, 15]), (3, [999, 999, 999])]:
+            for day, value in enumerate(values, 1):
+                if value is not None:
+                    session.add(Observation(station_id=station, variable_id=1, interval_seconds=86400,
+                                            local_date=date(2025, 1, day), observed_at=datetime(2025, 1, day, 12, tzinfo=UTC),
+                                            value=value, quality_flag="valid"))
+        for station, values in [(1, [30, 30, 20]), (2, [50, 30, 20])]:
+            for day, value in enumerate(values, 1):
+                session.add(Observation(station_id=station, variable_id=1, interval_seconds=86400,
+                                        local_date=date(1991, 1, day), observed_at=datetime(1991, 1, day, 12, tzinfo=UTC), value=value))
+        # Fine-cadence sample means must not mix with an alternate cadence at the same station/day.
+        for station, interval, hour, value in [(1, 3600, 0, 20), (1, 3600, 1, 22), (1, 7200, 0, 90), (2, 86400, 0, 24)]:
+            session.add(Observation(station_id=station, variable_id=2, interval_seconds=interval,
+                                    local_date=date(2025, 1, 1), observed_at=datetime(2025, 1, 1, hour, tzinfo=UTC), value=value))
+        session.add(Observation(station_id=2, variable_id=2, interval_seconds=86400,
+                                local_date=date(2025, 1, 3), observed_at=datetime(2025, 1, 3, tzinfo=UTC),
+                                value=999, quality_flag="invalid"))
+        session.commit()
+    app = create_app()
+    service = DashboardService(dashboard=DashboardRepository(factory))
+    app.dependency_overrides[get_dashboard_service] = lambda: service
+    statements = []
+    event.listen(engine, "before_cursor_execute", lambda *args: statements.append(args[2]))
+    with TestClient(app) as client:
+        yield client, factory, statements
+    engine.dispose()
+
+
+def test_catalog_is_map_ready_and_filters_status(api_db):
+    client, _, _ = api_db
+    stations = client.get("/api/v1/stations").json()
+    assert [s["code"] for s in stations] == ["A", "B", "NoRain"]
+    assert stations[0]["latitude"] == -14.3
+    retired = client.get("/api/v1/stations", params={"status": "inactive"}).json()
+    assert [s["code"] for s in retired] == ["Retired"]
+    assert client.get("/api/v1/stations", params={"status": "broken"}).status_code == 422
+    assert {v["unit"] for v in client.get("/api/v1/variables").json()} == {"mm", "C", "%"}
+
+
+def test_area_rainfall_preserves_gaps_and_stops_cumulative_on_missing_day(api_db):
+    client, _, _ = api_db
+    response = client.get("/api/v1/dashboard/rainfall", params=PARAMS)
+    assert response.status_code == 200, response.text
+    report = response.json()
+    assert report["metadata"]["station_codes"] == ["A", "B"]
+    assert [p["rainfall_mm"] for p in report["points"]] == [15, None, 10]
+    assert [p["cumulative_rainfall_mm"] for p in report["points"]] == [15, None, None]
+    assert [p["reporting_stations"] for p in report["points"]] == [2, 1, 2]
+    assert report["total_rainfall_mm"] is None and report["missing_days"] == 1
+    assert report["points"][0]["historical_mean_mm"] == 40
+
+
+def test_overview_reports_partial_sensor_coverage_and_actual_units(api_db):
+    client, _, _ = api_db
+    response = client.get("/api/v1/dashboard/overview", params=PARAMS)
+    assert response.status_code == 200, response.text
+    metrics = {m["code"]: m for m in response.json()["metrics"]}
+    # A's hourly mean is 21; the area mean with B's daily value 24 is 22.5.
+    assert metrics["air_temperature"]["value"] == 22.5
+    assert metrics["air_temperature"]["status"] == "partial"
+    assert metrics["air_temperature"]["observed_days"] == 1
+    assert metrics["soil_moisture"]["value"] is None
+    assert metrics["soil_moisture"]["unit"] == "%"
+    assert metrics["relative_humidity"]["status"] == "unavailable"
+    assert metrics["drought_classification"]["value"] is None
+
+
+def test_spi_scales_historical_windows_and_rankings_use_existing_services(api_db):
+    client, _, _ = api_db
+    response = client.get("/api/v1/dashboard/drought", params=PARAMS)
+    assert response.status_code == 200, response.text
+    report = response.json()
+    assert report["ending_month"] == "2024-12"
+    assert [s["timescale_months"] for s in report["area"]["spi"]["results"]] == [3, 6, 12]
+    assert all(s["spi"] is None for s in report["area"]["spi"]["results"])
+    assert [s["station_code"] for s in report["stations"]] == ["A", "B"]
+    assert report["comparison"]["station_extremes"]["rainfall_mm"]["station_codes"] == ["A"]
+    history = client.get("/api/v1/dashboard/historical-rainfall", params=PARAMS).json()
+    assert history["comparison"]["historical_windows"] == 1
+    assert history["windows"][0]["rainfall_mm"] == 90
+    assert history["windows"][1]["rainfall_mm"] is None
+    assert history["comparison"]["percentile"] is None
+
+
+def test_combined_endpoint_shares_one_historical_rainfall_query(api_db):
+    client, factory, statements = api_db
+    with factory() as session:
+        session.add(Observation(station_id=2, variable_id=1, interval_seconds=86400,
+                                local_date=date(2025, 1, 2), observed_at=datetime(2025, 1, 2, 12, tzinfo=UTC), value=1))
+        session.commit()
+    statements.clear()
+    response = client.get("/api/v1/dashboard", params=PARAMS)
+    assert response.status_code == 200, response.text
+    report = response.json()
+    assert report["rainfall"]["total_rainfall_mm"] == 25.5
+    assert report["historical"]["comparison"]["percentile"] == 0
+    assert any(a["code"] == "low_rainfall_percentile" for a in report["alerts"]["insights"])
+    assert len(report["weekly"]["weeks"]) == 8
+    assert report["data_status"]["updates"]
+    rainfall_queries = [s for s in statements if "observations.interval_seconds =" in s and "observations.local_date BETWEEN" in s]
+    assert len(rainfall_queries) == 1
+
+
+def test_station_selection_is_active_only_and_case_insensitive(api_db):
+    client, _, _ = api_db
+    params = {**PARAMS, "station_codes": "a"}
+    report = client.get("/api/v1/dashboard/rainfall", params=params).json()
+    assert report["total_rainfall_mm"] == 15
+    assert report["metadata"]["scope"] == "selected_stations"
+    assert client.get("/api/v1/dashboard", params={**PARAMS, "station_codes": "Retired"}).status_code == 422
+    assert client.get("/api/v1/dashboard", params={**PARAMS, "station_codes": "missing"}).status_code == 404
+    empty = client.get("/api/v1/dashboard/rainfall", params={**PARAMS, "station_codes": "NoRain"}).json()
+    assert all(p["rainfall_mm"] is None for p in empty["points"])
+
+
+def test_invalid_windows_and_thresholds_fail_with_validation_errors(api_db):
+    client, _, _ = api_db
+    for params in [
+        {"days": 0}, {"days": 367}, {"start_date": "2025-01-03"},
+        {"start_date": "2025-01-03", "end_date": "2025-01-01"},
+        {**PARAMS, "ending_month": "2025-13"}, {**PARAMS, "ending_month": "2025-01"},
+        {**PARAMS, "threshold_mm": -1}, {**PARAMS, "threshold_mm": "nan"},
+        {**PARAMS, "weekly_reference_mm": "nan"}, {**PARAMS, "weeks": 53},
+        {"end_date": "2099-01-01"},
+    ]:
+        assert client.get("/api/v1/dashboard", params=params).status_code == 422, params
+
+
+def test_csv_and_weekly_endpoints_use_real_values_and_unknown_days(api_db):
+    client, _, _ = api_db
+    response = client.get("/api/v1/dashboard/stations.csv", params=PARAMS)
+    assert response.status_code == 200
+    assert "text/csv" in response.headers["content-type"]
+    assert "A,Station A,15.0,3,0,1" in response.text
+    assert "B,Station B,,2,1,0" in response.text
+    weeks = client.get("/api/v1/dashboard/weekly-rainfall", params={**PARAMS, "weeks": 2}).json()["weeks"]
+    assert len(weeks) == 2 and weeks[-1]["end_date"] == "2025-01-03"
+    assert all(w["below_reference"] is None for w in weeks)
+
+
+def test_precipitation_units_are_normalized(api_db):
+    client, factory, _ = api_db
+    with factory() as session:
+        session.get(Variable, 1).unit = "inches"
+        session.commit()
+    report = client.get("/api/v1/dashboard/rainfall", params={**PARAMS, "station_codes": "A"}).json()
+    assert report["unit"] == "mm"
+    assert report["total_rainfall_mm"] == pytest.approx(15 * 25.4)
+
+
+def test_temperature_card_uses_the_actual_database_variable_code(api_db):
+    client, factory, _ = api_db
+    with factory() as session:
+        session.get(Variable, 2).code = "air_temp"
+        session.commit()
+    report = client.get("/api/v1/dashboard/overview", params=PARAMS).json()
+    temperature = next(m for m in report["metrics"] if m["code"] == "air_temperature")
+    assert temperature["source_variable_code"] == "air_temp"
+    assert temperature["value"] == 22.5
+
+
+def test_health_readiness_database_failures_and_cors(api_db, monkeypatch):
+    import api.main as main
+    from sqlalchemy.exc import SQLAlchemyError
+
+    client, _, _ = api_db
+    assert client.get("/health").json()["status"] == "ok"
+    def fail():
+        raise SQLAlchemyError("secret database connection details")
+    monkeypatch.setattr(main, "database_ready", fail)
+    response = client.get("/ready")
+    assert response.status_code == 503 and "secret" not in response.text
+    def unavailable():
+        raise SQLAlchemyError("secret database connection details")
+    client.app.dependency_overrides[get_dashboard_service] = unavailable
+    response = client.get("/api/v1/stations")
+    assert response.status_code == 503 and "secret" not in response.text
+    preflight = client.options("/api/v1/stations", headers={"Origin": "http://localhost:5173", "Access-Control-Request-Method": "GET"})
+    assert preflight.headers["access-control-allow-origin"] == "http://localhost:5173"
+    denied = client.options("/api/v1/stations", headers={"Origin": "https://untrusted.example", "Access-Control-Request-Method": "GET"})
+    assert "access-control-allow-origin" not in denied.headers
+
+
+def test_openapi_documents_all_dashboard_contracts(api_db):
+    client, _, _ = api_db
+    spec = client.get("/openapi.json").json()
+    assert len(spec["paths"]) == 21
+    assert spec["paths"]["/api/v1/dashboard"]["get"]["responses"]["200"]["content"]["application/json"]["schema"]["$ref"].endswith("DashboardOut")
+
+
+def test_postgres_connections_and_queries_have_bounded_waits(monkeypatch):
+    from unittest.mock import Mock
+    from ai_drought_agent.app.database import connection
+    from ai_drought_agent.app.config.settings import settings
+
+    monkeypatch.setattr(settings, "database_url", "postgresql://fixture:fixture@localhost/fixture")
+    monkeypatch.setattr(settings, "database_connect_timeout_seconds", 7)
+    monkeypatch.setattr(settings, "query_timeout_seconds", 3)
+    engine = Mock()
+    factory = Mock(return_value=engine)
+    monkeypatch.setattr(connection, "create_engine", factory)
+    connection.Database()
+    assert factory.call_args.args[0].drivername == "postgresql+psycopg"
+    assert factory.call_args.kwargs["connect_args"]["connect_timeout"] == 7
+    assert "statement_timeout=3000" in factory.call_args.kwargs["connect_args"]["options"]

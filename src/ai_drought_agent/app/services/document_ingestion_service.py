@@ -40,6 +40,10 @@ def extract_pages(path: Path) -> tuple[list[tuple[int, str]], list[str]]:
             if number > 1000:
                 raise ValueError("PDF exceeds 1000-page intake limit")
             text = document.page_content.strip()
+            if "\x00" in text:
+                # PostgreSQL text cannot store NUL characters emitted by some PDFs.
+                text = text.replace("\x00", " ")
+                warnings.append(f"PDF page {number}: removed NUL extraction artifacts; inspect source text.")
             if len(text) < 40 or text.count("\ufffd") > len(text) * .05:
                 warnings.append(f"PDF page {number}: sparse/garbled extraction; inspect for blank page or OCR.")
                 continue
@@ -108,11 +112,13 @@ class DocumentIngestionService:
                 metadata = {
                     "document_id": document_id, "document_version": digest,
                     "title": record.get("verified_title") or record["title"],
-                    "source_url": record["source_url"], "doi": record.get("doi"),
+                    "source_url": record.get("source_url") or record.get("download_url"), "doi": record.get("doi"),
                     "version_note": record.get("version_note", ""),
                     "source_type": record.get("type", "paper"), "relative_path": record["file"],
                     "retrieved_at_utc": record.get("retrieved_at_utc"),
                 }
+                if not metadata["source_url"]:
+                    raise ValueError("Document requires a source URL or download URL for citations")
                 if not dry_run and self.repository.has_version(document_id, digest, self.embeddings.index_version):
                     item["status"] = "unchanged"
                     report.append(item)

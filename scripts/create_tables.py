@@ -1,26 +1,32 @@
-"""Create application tables and the TimescaleDB observations hypertable (rerunnable)."""
+"""Create application/RAG tables and the TimescaleDB observations hypertable (rerunnable)."""
 import argparse
 from pathlib import Path
 
 from sqlalchemy import create_engine, text
 
-from ingestion_common import ROOT, configure, database_url
+from ingestion_common import ROOT, configure, database_url, setting
 from ai_drought_agent.app.database.models import Base
 
 
 def create_tables():
-    engine = create_engine(database_url())
+    engine = create_engine(database_url(), connect_args={
+        'connect_timeout': int(setting('DATABASE_CONNECT_TIMEOUT_SECONDS', '5')),
+    })
     try:
         with engine.begin() as connection:
             connection.execute(text('CREATE EXTENSION IF NOT EXISTS timescaledb'))
             Base.metadata.create_all(connection)
+            rag_migration = (ROOT / 'scripts/sql/001_rag.sql').read_text(encoding='utf-8')
+            for statement in rag_migration.split(';'):
+                if statement.strip():
+                    connection.exec_driver_sql(statement)
             migration = (ROOT / 'scripts/sql/002_historical.sql').read_text(encoding='utf-8')
             for statement in migration.split(';'):
                 if statement.strip():
                     connection.exec_driver_sql(statement)
             connection.execute(text("SELECT create_hypertable('observations', 'observed_at', "
                                     "if_not_exists => TRUE, migrate_data => TRUE)"))
-        print('Application tables and observations hypertable are ready.')
+        print('Application tables, RAG schema and observations hypertable are ready.')
     finally:
         engine.dispose()
 

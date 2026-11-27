@@ -1,7 +1,10 @@
 """Parameterized PostgreSQL document storage. No schema changes at import time."""
 import json
 import hashlib
+import asyncio
+import sys
 from functools import lru_cache
+from threading import Thread
 
 from sqlalchemy.engine import make_url
 from langchain_postgres import PGEngine, PGVectorStore
@@ -11,6 +14,7 @@ from ai_drought_agent.app.config.embedding_factory import EmbeddingClient
 from ai_drought_agent.app.config.settings import settings
 
 from sqlalchemy import text
+from sqlalchemy.ext.asyncio import create_async_engine
 
 from ai_drought_agent.app.database.connection import database
 
@@ -22,15 +26,33 @@ def hybrid_config(query=""):
     )
 
 
+@lru_cache(maxsize=1)
+def _postgres_loop():
+    # Psycopg cannot use Windows' default Proactor loop. Keep this choice local
+    # to the database worker so subprocess-capable application loops still work.
+    loop = asyncio.SelectorEventLoop()
+    Thread(target=loop.run_forever, name="rag-postgres", daemon=True).start()
+    return loop
+
+
+def create_pg_engine(url, **kwargs):
+    if sys.platform == "win32":
+        return PGEngine.from_engine(create_async_engine(url, **kwargs), loop=_postgres_loop())
+    return PGEngine.from_connection_string(url, **kwargs)
+
+
 @lru_cache(maxsize=4)
 def vector_store(index_version):
     # PGEngine owns its background loop, so sync chat turns do not reuse a closed event loop.
     client = EmbeddingClient()
     if client.index_version != index_version:
         raise ValueError("Configured embedding index changed during this request")
-    engine = PGEngine.from_connection_string(
+    engine = create_pg_engine(
         make_url(settings.database_url).set(drivername="postgresql+psycopg"),
-        pool_pre_ping=True, connect_args={"options": "-c statement_timeout=10000"},
+        pool_pre_ping=True, connect_args={
+            "connect_timeout": settings.database_connect_timeout_seconds,
+            "options": "-c statement_timeout=10000",
+        },
     )
     return PGVectorStore.create_sync(
         engine=engine, embedding_service=client.langchain(), table_name="rag_chunks",

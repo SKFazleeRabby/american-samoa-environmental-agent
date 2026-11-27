@@ -43,16 +43,21 @@ The root `compose.yaml` is the only deployment configuration:
 | `db` | Upstream PostgreSQL 17 + TimescaleDB image | Stays running; persistent database volume |
 | `ingest` | Create/migrate tables and import historical CSVs | Runs once after database health succeeds |
 | `gap-fill` | Download and insert missing HCDP days | Runs once after a successful import |
+| `rag-init` | Embed/index complete reference PDFs when `RAG_ENABLED=true` | Runs after a successful import; skips unchanged active documents |
+| `mcp` | Agent data and visualization tools on the internal network | Starts after RAG initialization; health checked |
+| `api` | Dashboard, explorer and AI chat HTTP endpoints | Starts after MCP health succeeds; host port `API_PORT` (8000 by default) |
 | `pgadmin` | Upstream pgAdmin 4 image, with the database registered | Stays running; persistent pgAdmin volume |
 
-Only the Python jobs need a custom image, `docker/ingestion.Dockerfile`. Database
+Only the Python jobs need custom images, `docker/ingestion.Dockerfile` and
+`docker/rag.Dockerfile`. Database
 and pgAdmin images are pulled directly; no database software is built or installed
 with Python dependencies. Both jobs reuse the same worker image. Removed the
 duplicate Compose file, Python Docker launcher, and redundant extension-init SQL.
 
 At runtime, the database entrypoint creates the database/user from `POSTGRES_*`.
 Compose waits for database health, then starts pgAdmin and the one-shot importer.
-The importer creates/migrates tables, converts observations to a hypertable,
+The importer creates/migrates application and RAG tables, installs TimescaleDB
+and pgvector, converts observations to a hypertable,
 and imports daily history. The separate gap job then downloads missing HCDP days. Schema/data/API
 work is performed at container startup, not during `docker build`.
 A named volume retains the
@@ -62,7 +67,7 @@ in the image; `.env` is excluded from the build context.
 Inspect initialization and gap-download progress and its exit status:
 
 ```powershell
-docker compose logs -f ingest gap-fill
+docker compose logs -f ingest gap-fill rag-init
 docker compose ps -a
 ```
 
@@ -203,13 +208,21 @@ their data; they are no longer mapped or used by the application.
   The supplied CSV maps five active stations. Other sources (Synoptic, WRCC, NOAA)
   and unmapped stations are reported as skipped; this downloader does not fill
   their gaps. Stream data has no mapping and is imported from CSV only.
-- Gaps are days without a finite, non-invalid daily observation for each mapped
-  station and variable. Both internal holes and trailing days are considered.
+- Within the requested range, gaps are days without a finite, non-invalid daily
+  observation for each mapped station and variable. Default runs update forward;
+  an explicit `--start` allows earlier internal holes to be considered.
   Existing valid historical daily values, including low-completeness values,
   are preserved. Explicitly invalid values can be repaired from the API.
-- Without `--start`, each station/variable starts at its earliest stored daily
-  date. Variables without daily history (such as soil moisture in the supplied
-  wide CSV) need an explicit `--start`. `--end` defaults to yesterday in Samoa.
+- Without `--start`, each station/variable starts on the day after its latest
+  usable stored daily value. For example, if rainfall ends on August 8, updates
+  start on August 9. Temperature and rainfall use independent watermarks so a
+  newer temperature value cannot skip rainfall dates. NULL/invalid/nonfinite
+  readings do not advance a watermark. An already-current series makes no API
+  requests. Variables without usable daily history (such as soil moisture in the
+  supplied wide CSV) need an explicit `--start`. `--end` defaults to yesterday in Samoa.
+  Earlier missing days, including empty API responses followed by later usable
+  days, require an explicit `--start` to revisit them. Reports label the mode as
+  `forward_update` or `backfill` and record each series' latest usable date.
   Future and incomplete current days are rejected. Dates are inclusive UTC-11
   local days; requests use corresponding UTC timestamps and omit `local_tz`.
 - Rainfall interval totals are summed in mm. Other variables use arithmetic means

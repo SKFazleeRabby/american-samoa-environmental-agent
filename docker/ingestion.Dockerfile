@@ -10,4 +10,5 @@ COPY src/ai_drought_agent/__init__.py /app/src/ai_drought_agent/__init__.py
 COPY src/ai_drought_agent/app/database/models.py src/ai_drought_agent/app/database/configuration.py /app/src/ai_drought_agent/app/database/
 COPY scripts/ingestion_common.py scripts/create_tables.py scripts/import_historical.py scripts/download_gap_data.py scripts/bootstrap_database.py /app/scripts/
 COPY scripts/sql/002_historical.sql /app/scripts/sql/002_historical.sql
+COPY scripts/sql/001_rag.sql /app/scripts/sql/001_rag.sql
 CMD ["python", "scripts/bootstrap_database.py"]

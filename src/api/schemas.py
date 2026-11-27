@@ -1,0 +1,257 @@
+"""Stable, chart-ready dashboard contracts. Missing observations remain null."""
+from datetime import date, datetime
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field, FiniteFloat
+
+
+class StationOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    code: str
+    name: str
+    latitude: FiniteFloat | None
+    longitude: FiniteFloat | None
+    elevation_m: FiniteFloat | None
+    timezone: str
+    category: str
+    status: str
+    operator: str | None
+
+
+class VariableOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    code: str
+    name: str
+    unit: str
+    description: str | None
+    aggregation: str | None
+
+
+class ReportMetadata(BaseModel):
+    start_date: date
+    end_date: date
+    days: int
+    timezone: str = "Pacific/Pago_Pago"
+    date_basis: str = "inclusive recorded local dates; completed days only"
+    station_codes: list[str]
+    scope: Literal["active_station_network", "selected_stations"]
+    aggregation: str = "equal station weights; incomplete station-days leave area gaps"
+    generated_at: datetime
+    baseline_start_year: int = 1991
+    baseline_end_year: int = 2020
+    official_usdm_designation: bool = False
+    notices: list[str] = Field(default_factory=list)
+
+
+class Metric(BaseModel):
+    code: str
+    label: str
+    value: FiniteFloat | str | None
+    unit: str | None = None
+    source_variable_code: str | None = None
+    status: Literal["ok", "partial", "unavailable"]
+    observed_days: int | None = None
+    expected_days: int | None = None
+    contributing_stations: int = 0
+    expected_stations: int | None = None
+    note: str = ""
+
+
+class OverviewOut(BaseModel):
+    metadata: ReportMetadata
+    metrics: list[Metric]
+
+
+class RainfallPoint(BaseModel):
+    date: date
+    rainfall_mm: FiniteFloat | None
+    cumulative_rainfall_mm: FiniteFloat | None
+    previous_period_mm: FiniteFloat | None
+    historical_mean_mm: FiniteFloat | None
+    historical_samples: int
+    reporting_stations: int
+
+
+class RainfallOut(BaseModel):
+    metadata: ReportMetadata
+    unit: str = "mm"
+    observed_days: int
+    missing_days: int
+    total_rainfall_mm: FiniteFloat | None
+    points: list[RainfallPoint]
+
+
+class SPIResult(BaseModel):
+    timescale_months: Literal[3, 6, 12]
+    start_date: date
+    end_date: date
+    rainfall_mm: FiniteFloat | None
+    missing_days: int
+    historical_windows: int
+    status: str
+    spi: FiniteFloat | None
+    spi_usdm_category: str | None
+    spi_usdm_description: str | None
+
+
+class SPIReport(BaseModel):
+    baseline_start_year: int
+    baseline_end_year: int
+    minimum_historical_windows: int
+    distribution: str
+    results: list[SPIResult]
+
+
+class DrySpell(BaseModel):
+    start_date: date
+    end_date: date
+    threshold_mm: FiniteFloat
+    observed_days: int
+    missing_days: int
+    longest_confirmed_run_days: int | None
+    spell_start_date: date | None
+    spell_end_date: date | None
+
+
+class HistoricalComparison(BaseModel):
+    start_date: date
+    end_date: date
+    baseline_start_year: int
+    baseline_end_year: int
+    window_matching: str
+    historical_windows: int
+    missing_days: int
+    observed_rainfall_mm: FiniteFloat | None
+    historical_mean_mm: FiniteFloat | None
+    percent_of_normal: FiniteFloat | None
+    percentile: FiniteFloat | None
+
+
+class DroughtAssessment(BaseModel):
+    spi: SPIReport
+    dry_spell: DrySpell
+    historical_comparison: HistoricalComparison
+
+
+class StationAssessment(DroughtAssessment):
+    station_code: str
+
+
+class StationComparisonRow(BaseModel):
+    station_code: str
+    rainfall_mm: FiniteFloat | None
+    percent_of_normal: FiniteFloat | None
+    rainfall_percentile: FiniteFloat | None
+    historical_windows: int
+    longest_confirmed_dry_spell_days: int | None
+    missing_days: int
+    spi_3: FiniteFloat | None
+    spi_6: FiniteFloat | None
+    spi_12: FiniteFloat | None
+    spi_3_status: str
+    spi_6_status: str
+    spi_12_status: str
+
+
+class Extreme(BaseModel):
+    value: FiniteFloat
+    station_codes: list[str]
+
+
+class StationComparison(BaseModel):
+    rows: list[StationComparisonRow]
+    station_extremes: dict[str, Extreme]
+
+
+class DroughtOut(BaseModel):
+    metadata: ReportMetadata
+    ending_month: str
+    area: DroughtAssessment
+    stations: list[StationAssessment]
+    comparison: StationComparison
+
+
+class HistoricalWindow(BaseModel):
+    year: int
+    start_date: date
+    end_date: date
+    rainfall_mm: FiniteFloat | None
+    missing_days: int
+
+
+class HistoricalOut(BaseModel):
+    metadata: ReportMetadata
+    comparison: HistoricalComparison
+    windows: list[HistoricalWindow]
+
+
+class WeekOut(BaseModel):
+    start_date: date
+    end_date: date
+    rainfall_mm: FiniteFloat | None
+    missing_days: int
+    below_reference: bool | None
+
+
+class WeeklyOut(BaseModel):
+    metadata: ReportMetadata
+    threshold_mm: FiniteFloat
+    note: str = "Trailing seven-day observed totals; reference is user-selected, not a forecast or official drought category."
+    weeks: list[WeekOut]
+
+
+class StationSummary(BaseModel):
+    station: StationOut
+    rainfall_mm: FiniteFloat | None
+    missing_days: int
+    observed_days: int
+    longest_confirmed_dry_spell_days: int | None
+
+
+class StationsOut(BaseModel):
+    metadata: ReportMetadata
+    stations: list[StationSummary]
+    least_rainfall_station_codes: list[str]
+    longest_dry_spell_station_codes: list[str]
+
+
+class Insight(BaseModel):
+    code: str
+    severity: Literal["info", "monitor", "attention"]
+    title: str
+    message: str
+    station_codes: list[str] = Field(default_factory=list)
+    metric: str
+    value: FiniteFloat | None = None
+
+
+class AlertsOut(BaseModel):
+    metadata: ReportMetadata
+    insights: list[Insight]
+
+
+class DataUpdate(BaseModel):
+    station_code: str
+    variable_code: str
+    unit: str
+    latest_observed_at: datetime
+    latest_local_date: date | None
+
+
+class DataStatusOut(BaseModel):
+    metadata: ReportMetadata
+    updates: list[DataUpdate]
+    stations_without_updates: list[str]
+    note: str = "Latest usable observation timestamps, not ingestion times; no freshness guarantee."
+
+
+class DashboardOut(BaseModel):
+    metadata: ReportMetadata
+    overview: OverviewOut
+    rainfall: RainfallOut
+    drought: DroughtOut
+    historical: HistoricalOut
+    weekly: WeeklyOut
+    stations: StationsOut
+    alerts: AlertsOut
+    data_status: DataStatusOut

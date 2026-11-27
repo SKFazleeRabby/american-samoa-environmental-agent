@@ -8,12 +8,14 @@ wheels/
 
 # Virtual environments
 .venv
+.tools/
 
 #environment files
 .env
 
 # Generated RAG reports and evaluation artifacts
 .rag/
+outputs/system-tests/
 outputs/ingestion/
 
 # Downloaded corpus contents stay local; track the reference inventory separately.

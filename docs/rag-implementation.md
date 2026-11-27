@@ -133,6 +133,14 @@ The tools use a per-call excerpt budget, top-k cap, page deduplication, and a pe
 
 ## Running and troubleshooting
 
+`docker compose up -d --build` creates the RAG schema during the initial
+`ingest` table-creation step, alongside the observation tables. It then runs
+`rag-init` to index complete PDFs when `RAG_ENABLED=true`. The embedding service
+must be configured and reachable; use `RAG_DOCKER_EMBEDDING_BASE_URL` when its
+container URL differs from the host URL. Unchanged active documents are skipped.
+Inspect `docker compose logs rag-init` and `.rag/ingestion-report.json` for results.
+The standalone commands below remain useful for manual operation and diagnostics.
+
 ```powershell
 uv sync --locked
 uv run --locked python scripts/rag.py status
@@ -167,4 +175,11 @@ Offline regression tests and a real-corpus extraction dry run can run without a 
 
 The included evaluation fixture is a seed relevance smoke set, not a validated research benchmark. Its evaluator reports document Recall@k and explicitly excludes answer correctness, support, and abstention metrics. Build and review a held-out set before making accuracy claims.
 
-The final readiness check also confirmed that online retrieval remains disabled, the embedding key is not configured, and the configured PostgreSQL connection is currently unavailable. The implementation is committed without changing local credentials or claiming a live populated index. Use `scripts/rag.py status --check-db` to recheck before setup and ingestion.
+The original implementation-session readiness check ran without a live database or
+embedding credential. Subsequent live validation configured local Ollama
+(`nomic-embed-text`, 768 dimensions), enabled pgvector, and indexed all 26 admitted
+PDFs. Compose initialization creates the RAG schema during first table creation
+and skips unchanged documents on restart. The eight seed relevance cases retrieved
+their expected documents at k=6; a live research answer also returned a verified
+document citation. These are smoke checks, not a general answer-accuracy benchmark.
+Use `scripts/rag.py status --check-db` to inspect your current deployment.

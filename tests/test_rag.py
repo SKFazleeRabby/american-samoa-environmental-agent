@@ -37,6 +37,18 @@ def test_query_bounds_and_path_admission(tmp_path):
         ingestion.corpus_file(tmp_path, "../outside.pdf")
 
 
+def test_host_and_docker_embedding_endpoints_share_index(monkeypatch):
+    from ai_drought_agent.app.config.embedding_factory import EmbeddingClient
+
+    monkeypatch.setattr(settings, "rag_embedding_base_url", "http://localhost:11434/v1")
+    host_index = EmbeddingClient().index_version
+    monkeypatch.setattr(settings, "rag_embedding_base_url", "http://host.docker.internal:11434/v1")
+    assert EmbeddingClient().index_version == host_index
+    monkeypatch.setattr(settings, "rag_embedding_base_url", "http://untrusted.example/v1")
+    with pytest.raises(ValueError):
+        EmbeddingClient()
+
+
 def test_langchain_splitter_preserves_pages_and_stable_ids():
     pages = [(3, "Groundwater recharge. " * 500), (8, "Rain gauge maintenance. " * 300)]
     chunks = ingestion.chunk_pages(pages, "ref-09", "digest")
@@ -52,6 +64,18 @@ def test_langchain_html_loader_needs_no_external_parser(tmp_path):
     pages, warnings = ingestion.extract_pages(path)
     assert pages[0][0] == 1 and "Observed rain." in pages[0][1]
     assert "not a PDF page" in warnings[0]
+
+
+def test_pdf_null_artifacts_are_removed_before_indexing(tmp_path, monkeypatch):
+    from langchain_community import document_loaders
+
+    loader = Mock()
+    loader.load.return_value = [Document(page_content='Groundwater recharge\x00 assessment. ' * 10, metadata={'page': 3})]
+    monkeypatch.setattr(document_loaders, 'PyPDFLoader', Mock(return_value=loader))
+    pages, warnings = ingestion.extract_pages(tmp_path / 'paper.pdf')
+    assert pages[0][0] == 4 and '\x00' not in pages[0][1]
+    assert 'recharge  assessment' in pages[0][1]
+    assert any('NUL extraction artifacts' in warning for warning in warnings)
 
 
 def test_intake_excludes_previews_verifies_checksum_and_skips_unchanged(tmp_path, monkeypatch):
@@ -91,6 +115,20 @@ def test_failed_embedding_does_not_activate_or_replace(tmp_path, monkeypatch):
     report = ingestion.DocumentIngestionService(tmp_path, repo, embeddings).ingest(manifest)
     assert report[0]["status"] == "failed"
     repo.replace.assert_not_called()
+
+
+def test_intake_falls_back_to_recorded_download_url(tmp_path, monkeypatch):
+    (tmp_path / 'paper.pdf').write_bytes(b'fixture')
+    manifest = tmp_path / 'manifest.json'
+    manifest.write_text(json.dumps([{'reference': 14, 'status': 'downloaded_pdf',
+        'file': 'paper.pdf', 'title': 'Drought time scales', 'source_url': '',
+        'download_url': 'https://example.org/paper.pdf'}]))
+    monkeypatch.setattr(ingestion, 'extract_pages', lambda _: ([(1, 'Drought assessment. ' * 40)], []))
+    repo = Mock(has_version=Mock(return_value=False))
+    embedding = SimpleNamespace(index_version='fixture', embed=lambda texts: [[1., 0.]] * len(texts))
+    report = ingestion.DocumentIngestionService(tmp_path, repo, embedding).ingest(manifest)
+    assert report[0]['status'] == 'indexed'
+    assert repo.replace.call_args.args[0]['source_url'] == 'https://example.org/paper.pdf'
 
 
 def test_retrieval_deduplicates_pages_applies_budget_and_preserves_filter(monkeypatch):

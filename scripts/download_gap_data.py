@@ -1,7 +1,8 @@
 """Find missing daily weather observations and fill them from HCDP Mesonet.
 
-Dates are inclusive American Samoa days (UTC-11). Existing daily observations
-are preserved. No-data days remain gaps and are retried on subsequent runs.
+Dates are inclusive American Samoa days (UTC-11). By default, download forward
+from the latest usable daily value per station/variable. Use --start to backfill
+older holes. Existing usable daily observations are preserved.
 """
 from __future__ import annotations
 
@@ -154,11 +155,23 @@ def missing_days(conn, source, start, end):
             if start + timedelta(days=n) not in present]
 
 
+def download_start(conn, source, explicit_start=None):
+    """Keep independent station/variable watermarks so lagging variables are updated."""
+    if explicit_start is not None:
+        return explicit_start, None
+    latest = conn.execute('''SELECT max(local_date) AS latest FROM observations
+        WHERE station_id=%s AND variable_id=%s AND interval_seconds=86400
+        AND quality_flag NOT IN ('invalid','missing')
+        AND value > '-Infinity'::float8 AND value < 'Infinity'::float8''',
+        (source['station_id'], source['variable_id'])).fetchone()['latest']
+    return (latest + timedelta(days=1) if latest is not None else None), latest
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--env-file', type=Path)
     parser.add_argument('--start', type=date.fromisoformat,
-                        help='Default: earliest daily observation for each station/variable')
+                        help='Override forward updates and backfill from this date; default: day after latest usable daily value per station/variable')
     parser.add_argument('--end', type=date.fromisoformat, help='Default: yesterday in American Samoa')
     parser.add_argument('--stations', nargs='+', help='Canonical CSV station codes, e.g. "Aasu Uh"')
     parser.add_argument('--variables', nargs='+', help='Variable codes, e.g. precipitation air_temp')
@@ -193,15 +206,17 @@ def main(argv=None):
                   dry_run=args.dry_run, requested=0, inserted=0, insufficient=0, remaining=0,
                   processed=0, unchanged=0, completed_sources=0, current=None,
                   status='running', phase='scanning', sources=[], skipped=[], errors=[],
+                  mode='backfill' if args.start else 'forward_update',
                   remaining_scope='Discovered source gaps; sources not scanned yet are excluded')
     save_report(args.report, report, started)
     logger.info('Gap fill started start=%s end=%s dry_run=%s max_requests=%s '
-                'minimum_completeness=%.1f%% report=%s', args.start or 'earliest stored day per series',
+                'minimum_completeness=%.1f%% report=%s', args.start or 'day after latest usable day per series',
                 end, args.dry_run, args.max_requests or 'unlimited', minimum, args.report)
     with connect() as conn:
         sources = source_rows(conn, args.stations, args.variables)
         report['source_count'] = len(sources)
-        logger.info('Selected %d station-variable sources; scanning gaps oldest first', len(sources))
+        logger.info('Selected %d station-variable sources; mode=%s; processing requested dates in order',
+                    len(sources), report['mode'])
         mapped_stations = {s['station_code'] for s in sources}
         if args.stations and set(args.stations) - mapped_stations:
             parser.error('Requested station has no active HCDP mapping: ' + ', '.join(set(args.stations) - mapped_stations))
@@ -218,22 +233,25 @@ def main(argv=None):
             save_report(args.report, report, started)
             logger.info('Source %d/%d station=%s variable=%s: scanning missing daily values',
                         source_index, len(sources), source['station_code'], source['variable_code'])
-            start = args.start
-            if start is None:
-                start = conn.execute('''SELECT min(local_date) AS first FROM observations
-                    WHERE station_id=%s AND variable_id=%s AND interval_seconds=86400''',
-                    (source['station_id'], source['variable_id'])).fetchone()['first']
+            start, latest = download_start(conn, source, args.start)
             if start is None:
                 report['skipped'].append(dict(station=source['station_code'], variable=source['variable_code'],
-                                              reason='No daily history; supply --start to seed this variable'))
-                logger.info('Skipped station=%s variable=%s: no daily history; supply --start',
+                                              reason='No usable daily history; supply --start to seed this variable'))
+                logger.info('Skipped station=%s variable=%s: no usable daily history; supply --start',
                             source['station_code'], source['variable_code'])
                 report['completed_sources'] += 1
                 save_report(args.report, report, started)
                 continue
-            gaps = missing_days(conn, source, start, end)
+            if latest is not None:
+                logger.info('Forward update station=%s variable=%s latest_usable_date=%s next_date=%s end=%s',
+                            source['station_code'], source['variable_code'], latest, start, end)
+            if start > end:
+                logger.info('Up to date station=%s variable=%s latest_usable_date=%s requested_end=%s',
+                            source['station_code'], source['variable_code'], latest, end)
+            gaps = missing_days(conn, source, start, end) if start <= end else []
             summary = dict(station=source['station_code'], variable=source['variable_code'],
                            start=str(start), end=str(end), missing_days=len(gaps),
+                           latest_usable_date=str(latest) if latest is not None else None,
                            processed=0, inserted=0, insufficient=0, unchanged=0, failed=0)
             report['sources'].append(summary)
             report['remaining'] += len(gaps)

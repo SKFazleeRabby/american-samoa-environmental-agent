@@ -431,4 +431,6 @@ def create_visualizations(question: str, goal: str, columns: list[str], rows: li
     return visual.execute_visualizations(vis_request)
 
 if __name__ == "__main__":
-    mcp.run(transport="http", port=8001)
+    import os
+
+    mcp.run(transport="http", host=os.getenv('MCP_HOST', '127.0.0.1'), port=8001)

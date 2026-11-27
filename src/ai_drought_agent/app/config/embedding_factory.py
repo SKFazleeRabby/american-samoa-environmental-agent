@@ -1,6 +1,7 @@
 """LangChain embedding selection independent of the project's chat models."""
 import hashlib
 import math
+from urllib.parse import urlsplit
 
 from langchain_openai import OpenAIEmbeddings
 
@@ -14,9 +15,15 @@ class EmbeddingClient:
         self.base_url = settings.rag_embedding_base_url.rstrip("/")
         if not 1 <= self.dimensions <= 16000:
             raise ValueError("RAG embedding dimensions must be between 1 and 16000")
-        if not self.base_url.startswith("https://") and not self.base_url.startswith("http://localhost:"):
-            raise ValueError("Embedding endpoint requires HTTPS or localhost")
-        identity = f"langchain-page-recursive-v1:2400:300|{self.base_url}|{self.model}|{self.dimensions}"
+        endpoint = urlsplit(self.base_url)
+        local_hosts = {"localhost", "127.0.0.1", "::1", "host.docker.internal"}
+        if endpoint.scheme != "https" and not (endpoint.scheme == "http" and endpoint.hostname in local_hosts):
+            raise ValueError("Embedding endpoint requires HTTPS or a local host")
+        # Host and Docker clients reach the same local model via different hostnames.
+        identity_url = self.base_url
+        if endpoint.hostname in local_hosts:
+            identity_url = f"{endpoint.scheme}://localhost:{endpoint.port or (443 if endpoint.scheme == 'https' else 80)}{endpoint.path}"
+        identity = f"langchain-page-recursive-v1:2400:300|{identity_url}|{self.model}|{self.dimensions}"
         self.index_version = hashlib.sha256(identity.encode()).hexdigest()[:24]
 
     def langchain(self):

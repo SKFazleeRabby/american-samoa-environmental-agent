@@ -8,12 +8,12 @@ from uuid import uuid4
 
 import pytest
 from langchain_core.embeddings import DeterministicFakeEmbedding
-from langchain_postgres import PGEngine, PGVectorStore
+from langchain_postgres import PGVectorStore
 from sqlalchemy import create_engine, event, text
 from sqlalchemy.engine import make_url
 
 from ai_drought_agent.app.database.repositories import document_repository as repository_module
-from ai_drought_agent.app.database.repositories.document_repository import DocumentRepository, hybrid_config
+from ai_drought_agent.app.database.repositories.document_repository import DocumentRepository, create_pg_engine, hybrid_config
 
 
 @pytest.fixture
@@ -22,7 +22,8 @@ def isolated_postgres():
     if not url:
         pytest.skip("Set RAG_TEST_DATABASE_URL to a disposable pgvector test database")
     schema = "rag_test_" + uuid4().hex
-    engine = create_engine(make_url(url).set(drivername="postgresql+psycopg"))
+    engine = create_engine(make_url(url).set(drivername="postgresql+psycopg"),
+                           connect_args={"connect_timeout": 5})
     with engine.begin() as connection:
         connection.exec_driver_sql(f'CREATE SCHEMA "{schema}"')
     def path(dbapi, _):
@@ -60,7 +61,8 @@ def test_atomic_update_and_langchain_hybrid_filters(isolated_postgres, monkeypat
         repository.replace({"document_id": "ref-09", "document_version": "bad", "title": "Bad"},
                            [{"chunk_id": "c" * 64, "pdf_page": -1, "text": "broken"}], [[1., 0., 0.]], "fixture")
     assert repository.has_version("ref-09", "old", "fixture")
-    pg = PGEngine.from_connection_string(make_url(url).set(drivername="postgresql+psycopg"))
+    pg = create_pg_engine(make_url(url).set(drivername="postgresql+psycopg"),
+                          connect_args={"connect_timeout": 5})
     try:
         store = PGVectorStore.create_sync(
             engine=pg, embedding_service=embedder, table_name="rag_chunks", schema_name=schema,
