@@ -22,6 +22,7 @@
 !scripts/import_historical.py
 !scripts/download_gap_data.py
 !scripts/gap_pipeline.py
+!scripts/noaa_awc.py
 !scripts/bootstrap_database.py
 !scripts/bootstrap_rag.py
 !scripts/rag.py
@@ -30,6 +31,7 @@
 !scripts/sql/001_rag.sql
 !scripts/sql/003_dashboard_reads.sql
 !scripts/sql/004_explorer_pairs.sql
+!scripts/sql/005_partial_observations.sql
 !src/
 !src/ai_drought_agent/
 !src/ai_drought_agent/__init__.py

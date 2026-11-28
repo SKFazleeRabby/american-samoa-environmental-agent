@@ -1,5 +1,5 @@
 """Bounded, read-only inputs for the environmental data explorer."""
-from sqlalchemy import func, select, text
+from sqlalchemy import case, func, select, text
 
 from ai_drought_agent.app.database.connection import database
 from ai_drought_agent.app.database.models import Observation, Source, Station, Variable
@@ -35,10 +35,12 @@ class ExplorerRepository:
                    Observation.local_date, Observation.interval_seconds,
                    func.min(Observation.value).label("minimum"), func.max(Observation.value).label("maximum"),
                    func.avg(Observation.value).label("mean"), func.sum(Observation.value).label("total"),
+                   func.min(Observation.completeness_pct).label("completeness_pct"),
+                   func.max(case((Observation.quality_flag == 'partial',1),else_=0)).label("has_partial"),
                    func.count().label("samples"))
             .select_from(Observation).join(Station).join(Variable)
             .where(Station.code.in_(stations), Variable.code.in_(variables),
-                   Observation.local_date.between(start, end), Observation.usable(),
+                   Observation.local_date.between(start, end), Observation.recorded(),
                    *timestamp_envelope(start, end),
                    Observation.value.between(-1e308, 1e308))
             .group_by(Station.code, Variable.code, Observation.local_date, Observation.interval_seconds)

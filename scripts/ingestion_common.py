@@ -67,3 +67,21 @@ OBSERVATION_FILL = OBSERVATION_INSERT.replace('DO NOTHING', '''DO UPDATE SET
     local_date=EXCLUDED.local_date
 WHERE (observations.value IS NULL OR observations.quality_flag IN ('missing','invalid'))
     AND EXCLUDED.value IS NOT NULL''')
+
+# Gap acquisition keeps partial values and explicit empty outcomes. Better
+# completeness may replace a partial value; complete existing values are retained.
+OBSERVATION_GAP_FILL = OBSERVATION_INSERT.replace('DO NOTHING', '''DO UPDATE SET
+    value=EXCLUDED.value, quality_flag=EXCLUDED.quality_flag,
+    completeness_pct=EXCLUDED.completeness_pct, ingestion_source=EXCLUDED.ingestion_source,
+    local_date=EXCLUDED.local_date
+WHERE (
+    ((observations.value IS NULL OR observations.quality_flag IN ('missing','invalid'))
+      AND (EXCLUDED.value IS NOT NULL OR observations.value IS NULL))
+    OR (observations.quality_flag='partial' AND EXCLUDED.value IS NOT NULL
+        AND EXCLUDED.completeness_pct > COALESCE(observations.completeness_pct,0))
+)
+AND (observations.value, observations.quality_flag, observations.completeness_pct,
+     observations.ingestion_source, observations.local_date)
+    IS DISTINCT FROM
+    (EXCLUDED.value, EXCLUDED.quality_flag, EXCLUDED.completeness_pct,
+     EXCLUDED.ingestion_source, EXCLUDED.local_date)''')

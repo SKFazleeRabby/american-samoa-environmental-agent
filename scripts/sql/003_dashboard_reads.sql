@@ -29,8 +29,10 @@ BEGIN
         new_usable := NEW.value IS NOT NULL
             AND NEW.value > '-Infinity'::double precision
             AND NEW.value < 'Infinity'::double precision
-            AND NEW.quality_flag NOT IN ('invalid', 'missing');
-        new_latest_usable := new_usable AND NEW.value BETWEEN -1e308 AND 1e308;
+            AND NEW.quality_flag NOT IN ('invalid', 'missing', 'partial');
+        new_latest_usable := NEW.value IS NOT NULL
+            AND NEW.quality_flag NOT IN ('invalid', 'missing')
+            AND NEW.value BETWEEN -1e308 AND 1e308;
     END IF;
     IF TG_OP <> 'INSERT' THEN
         IF OLD.interval_seconds = 86400 THEN
@@ -105,7 +107,7 @@ BEGIN
         SELECT station_id, variable_id, observed_at, local_date, value
         FROM observations WHERE interval_seconds=86400 AND local_date IS NOT NULL
             AND value > '-Infinity'::double precision AND value < 'Infinity'::double precision
-            AND quality_flag NOT IN ('invalid', 'missing');
+            AND quality_flag NOT IN ('invalid', 'missing', 'partial');
         INSERT INTO dashboard_latest_observations
         SELECT DISTINCT ON (station_id, variable_id)
             station_id, variable_id, observed_at, local_date

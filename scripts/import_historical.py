@@ -10,6 +10,7 @@ from ingestion_common import ROOT, OBSERVATION_FILL, configure, connect, number,
 
 LOCAL = timezone(timedelta(hours=-11))
 HCDP_ENDPOINT = 'https://api.hcdp.ikewai.org/mesonet/db/measurements'
+AWC_ENDPOINT = 'https://aviationweather.gov/api/data/metar'
 
 
 def csv_rows(path):
@@ -52,7 +53,7 @@ def import_data(directory: Path, historical: Path | None = None):
                 for variable in variable_rows:
                     if station['Category'] != variable['Type'] or not source:
                         continue
-                    remote_var = variable.get({'mesonet': 'Mesonet Code', 'synoptic': 'Synoptic Code'}.get(source, ''), '')
+                    remote_var = ('pcp24hr' if variable['Code'] == 'precipitation' else '') if source == 'noaa_awc' else variable.get({'mesonet': 'Mesonet Code', 'synoptic': 'Synoptic Code'}.get(source, ''), '')
                     remote_station = station['Station ID'].strip()
                     cursor.execute('''INSERT INTO sources
                         (station_id,variable_id,source,source_station_code,source_variable_code,api_endpoint,is_active)
@@ -62,7 +63,7 @@ def import_data(directory: Path, historical: Path | None = None):
                         is_active=EXCLUDED.is_active''',
                         (stations[station['Station'].strip()], variables[variable['Code']], source,
                          remote_station or None, remote_var or None,
-                         HCDP_ENDPOINT if source == 'mesonet' else None,
+                         HCDP_ENDPOINT if source == 'mesonet' else AWC_ENDPOINT if source == 'noaa_awc' else None,
                          station['Status'] == 'active' and bool(remote_station and remote_var)))
             counts = dict(input_rows=0, observations=0, missing_values=0)
             batch = []

@@ -52,7 +52,7 @@ def export_preview(selection: ExplorerSelection, service: Service):
 def export_csv(selection: ExplorerSelection, service: Service):
     rows = service.export_records(selection)
     fields = ["period", "end_date", "station_code", "station_name", "variable_code", "variable_name",
-              "value", "unit", "aggregation", "status", "observed_days", "expected_days"]
+              "value", "unit", "aggregation", "status", "observed_days", "expected_days", "completeness_pct"]
     output = StringIO(newline="")
     output.write("\ufeff")
     writer = csv.DictWriter(output, fieldnames=fields)

@@ -55,7 +55,7 @@ truncate, so Explorer discovery does not scan every historical chunk per request
 | --- | --- | --- |
 | `db` | Upstream PostgreSQL 17 + TimescaleDB image | Stays running; persistent database volume |
 | `ingest` | Create/migrate tables and import historical CSVs | Runs once after database health succeeds |
-| `gap-fill` | Download and insert missing HCDP days | Runs once after a successful import |
+| `gap-fill` | Download HCDP and Airport NOAA days, retaining partial readings and completeness | Runs once after a successful import |
 | `rag-init` | Embed/index complete reference PDFs when `RAG_ENABLED=true` | Runs after a successful import; skips unchanged active documents |
 | `mcp` | Agent data and visualization tools on the internal network | Starts after RAG initialization; health checked |
 | `api` | Dashboard, explorer and AI chat HTTP endpoints | Starts after MCP health succeeds; host port `API_PORT` (8000 by default) |
@@ -98,9 +98,11 @@ completed window. It includes `requested` (actual HTTP attempts, including retri
 and splits), `planned_windows`, `finished_windows`, `downloaded_days`, `cached_days`,
 `inserted`, `insufficient`, `commit_batches`, `database_seconds`, and per-source
 counters. All sources are planned before downloads start, so `remaining` covers
-the complete selected scan. Missing API days stay unfilled and are never zero rain.
-The final phase is `finished`; `gaps_remaining` can mean the API lacks sufficient
-observations, rather than that the worker is still running.
+the complete selected scan. Empty API days are stored as NULL with 0% completeness,
+never as zero rain. Partial days retain their observed value and actual percentage.
+The final phase is `finished`; `complete_with_missing` means processing finished
+but some days have partial or missing observations. Reports include `partial_days`,
+`missing_days`, `complete_days`, and provider `unavailable_ranges`.
 
 Raw responses, including empty days, are cached under
 `outputs/ingestion/hcdp-cache` for 24 hours by default. They are excluded from Git
@@ -167,8 +169,9 @@ docker compose run --rm --no-deps gap-fill python scripts/download_gap_data.py -
 
 Normal `docker compose up -d --build` performs both stages in a streaming pipeline
 automatically, without holding the entire backlog in memory. Network responses
-are staged before aggregation; inserts preserve usable existing observations and
-only repair missing/invalid keys. A request-limited run is resumable from staging.
+are staged before aggregation; inserts preserve complete existing observations,
+repair missing/invalid keys, and upgrade partial observations when coverage improves.
+A request-limited run is resumable from staging.
 HCDP's `SM_1_Avg` is a volumetric fraction (m³/m³); ingestion converts it to
 percent when the database variable unit is `%`. Raw staging retains native units,
 so reprocessing cannot double-convert database values. Both API variable-name
@@ -261,9 +264,9 @@ their data; they are no longer mapped or used by the application.
   All analytical repositories exclude missing, invalid and nonfinite readings
   from availability, latest timestamps and sample/aggregate counts.
 - HCDP downloads select active weather stations with usable Mesonet source IDs.
-  The supplied CSV maps five active stations. Other sources (Synoptic, WRCC, NOAA)
-  and unmapped stations are reported as skipped; this downloader does not fill
-  their gaps. Stream data has no mapping and is imported from CSV only.
+  Airport5101 rainfall additionally uses NOAA AWC station NSTU, following the
+  supplied R acquisition script. Other unmapped sources are skipped. Stream data
+  has no API mapping and is imported from CSV only.
 - Within the requested range, gaps are days without a finite, non-invalid daily
   observation for each mapped station and variable. Default runs update forward;
   an explicit `--start` allows earlier internal holes to be considered.
@@ -275,7 +278,7 @@ their data; they are no longer mapped or used by the application.
   newer temperature value cannot skip rainfall dates. NULL/invalid/nonfinite
   readings do not advance a watermark. An already-current series makes no API
   requests. Variables without usable daily history (such as soil moisture in the
-  supplied wide CSV) need an explicit `--start`. `--end` defaults to yesterday in Samoa.
+  supplied wide CSV) receive the configured initial lookback. `--end` defaults to yesterday in Samoa.
   Earlier missing days, including empty API responses followed by later usable
   days, require an explicit `--start` to revisit them. Reports label the mode as
   `forward_update` or `backfill` and record each series' latest usable date.
@@ -289,20 +292,36 @@ their data; they are no longer mapped or used by the application.
   runs and update settings if sampling intervals changed over time; old rainfall
   identifiers may also require changing `sources.source_variable_code`.
 - Completeness is distinct valid readings divided by expected readings per local
-  day. The default minimum is 95%. Empty or insufficient responses remain gaps,
-  never zero rainfall. Duplicates are checked, unexpected station/variable IDs
+  day, stored on the 0–100 scale. The default 95% threshold classifies quality;
+  it no longer discards lower-coverage observations. Nonempty days below the
+  threshold have quality `partial`; empty responses have NULL value and quality
+  `missing`, never inferred zero rainfall. Duplicates are checked, unexpected station/variable IDs
   and off-cadence timestamps fail validation, and responses hitting the 10,000
   record limit are rejected. API retries cover rate limiting and transient errors.
-- Each accepted API day commits separately, so interrupted downloads can resume.
+- Daily outcomes commit in batches, so interrupted downloads can resume.
   `--stations "Aasu Uh" "Poloa Uh"` and `--variables precipitation air_temp` narrow
   selection. `--max-requests` bounds a run; zero means unlimited. Large historical
   ranges may require many requests, so inspect `--dry-run` first.
 - Reports go to `outputs/ingestion/gap-report.json` (override with `--report`).
-  Errors produce exit status 1. No-data and bounded runs report `gaps_remaining`
-  with exit status 0; inspect `remaining` and `insufficient`. Dry runs require a
+  Errors produce exit status 1. Finished scans with partial/empty results report
+  `complete_with_missing`; bounded runs can report `gaps_remaining`, both with exit
+  status 0. Inspect the report counters. Dry runs require a
   populated database but do not require a token or make network requests.
 
 ## Verification
+
+Airport rainfall uses the maximum nonmissing `pcp24hr` report per Samoa report
+date, converts inches to millimetres with ×25.4, and rounds to two decimals.
+Completeness is 100% when a summary exists and 0% otherwise, following the R
+script's binary indicator. This is a reported rolling 24-hour rainfall summary;
+it is not reconstructed calendar-day rainfall. Only rainfall is defined by that
+script. The public NOAA endpoint retains 30 days; older requested ranges are
+reported as unavailable and require an archive source.
+
+Explorer and its CSV export expose `completeness_pct` and partial status.
+Migration `005_partial_observations.sql`, applied automatically during schema
+setup, keeps partial values out of the complete daily analytical projection
+without deleting raw observations. See the [implementation and live rerun record](partial-and-airport-gap-fill.md).
 
 ```powershell
 uv run pytest tests/test_database_deployment.py tests/test_ingestion.py -q

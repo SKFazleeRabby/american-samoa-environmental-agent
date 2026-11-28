@@ -106,6 +106,11 @@ class Observation(Base):
 
     @classmethod
     def usable(cls):
-        """One predicate for analytical queries; NULL placeholders are not observations."""
+        """Scientific calculations exclude incomplete daily summaries."""
+        return and_(cls.recorded(), cls.quality_flag != 'partial')
+
+    @classmethod
+    def recorded(cls):
+        """Measured values, including explicitly labeled partial observations."""
         return and_(cls.value.is_not(None), cls.value > float('-inf'), cls.value < float('inf'),
                     cls.quality_flag.not_in(('invalid', 'missing')))

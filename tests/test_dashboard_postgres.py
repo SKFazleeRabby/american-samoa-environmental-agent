@@ -42,6 +42,9 @@ def read_models(monkeypatch):
         explorer_sql = Path('scripts/sql/004_explorer_pairs.sql').read_text()
         connection.exec_driver_sql(explorer_sql)
         connection.exec_driver_sql(explorer_sql)
+        partial_sql = Path('scripts/sql/005_partial_observations.sql').read_text()
+        connection.exec_driver_sql(partial_sql)
+        connection.exec_driver_sql(partial_sql)
     try:
         yield engine, factory
     finally:

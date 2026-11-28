@@ -23,6 +23,7 @@ class ExplorerRecord(BaseModel):
     status: Literal["observed", "partial", "missing", "conflict"]
     observed_days: int
     expected_days: int
+    completeness_pct: FiniteFloat | None = None
 
 
 class ExplorerPage(BaseModel):

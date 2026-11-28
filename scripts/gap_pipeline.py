@@ -14,7 +14,8 @@ from threading import Lock
 import time
 
 import download_gap_data as daily
-from ingestion_common import OBSERVATION_FILL, ROOT, configure, connect, setting
+from ingestion_common import OBSERVATION_GAP_FILL, ROOT, configure, connect, setting
+from noaa_awc import AWCClient, ProviderClient, register_source, oldest_available_day, daily_rainfall
 
 logger = logging.getLogger(__name__)
 
@@ -40,7 +41,7 @@ class RawCache:
         self.root, self.ttl, self.refresh, self.offline = Path(root), ttl, refresh, offline
 
     def path(self, source, day):
-        identity = [daily.ENDPOINT, str(source['source_station_code']), source['source_variable_code'], str(day), 'utc-day-v1']
+        identity = [source.get('api_endpoint') or daily.ENDPOINT, str(source['source_station_code']), source['source_variable_code'], str(day), 'utc-day-v1']
         key = hashlib.sha256(json.dumps(identity).encode()).hexdigest()
         return self.root / key[:2] / (key + '.json')
 
@@ -138,7 +139,7 @@ def insert_batch(conn, pending, report):
     with conn.transaction():
         with conn.cursor() as cursor:
             for index, rows in grouped.items():
-                cursor.executemany(OBSERVATION_FILL, rows)
+                cursor.executemany(OBSERVATION_GAP_FILL, rows)
                 outcomes[index] = (cursor.rowcount, len(rows) - cursor.rowcount)
     for index, (inserted, unchanged) in outcomes.items():
         report['inserted'] += inserted
@@ -190,6 +191,12 @@ def plan(conn, sources, args, report, overrides, interval, floors=None):
         initial_seed = start is None and getattr(args, 'initial_lookback_days', 0) > 0
         if initial_seed:
             start = args.end - timedelta(days=args.initial_lookback_days - 1)
+        if source.get('source') == 'noaa_awc' and start is not None and start < oldest_available_day():
+            report.setdefault('unavailable_ranges', []).append(dict(station=source['station_code'],
+                variable=source['variable_code'], start=str(start),
+                end=str(min(args.end,oldest_available_day()-timedelta(days=1))),
+                reason='NOAA METAR recent-history retention; older archive required'))
+            start = oldest_available_day()
         if start is None:
             report['skipped'].append(dict(station=source['station_code'], variable=source['variable_code'],
                                           reason='No usable daily history; supply --start to seed this variable'))
@@ -216,6 +223,8 @@ def plan(conn, sources, args, report, overrides, interval, floors=None):
             floors[key] = str(min(start, previous) if previous else start)
         cadence = overrides.get(source['source_variable_code'], interval)
         size = min(args.window_days, max(1, 9000 // (86400 // cadence)))
+        if source.get('source') == 'noaa_awc':
+            size = min(size,2)
         tasks.extend((index, source, group, cadence) for group in windows(gaps, size))
         logger.info('Planned station=%s variable=%s gaps=%d window_days=%d',
                     source['station_code'], source['variable_code'], len(gaps), size)
@@ -259,17 +268,24 @@ def run(conn, tasks, client, cache, args, report, started, minimum):
                     for day, rows in records.items():
                         if args.download_only:
                             continue
-                        value, completeness = daily.aggregate(rows, source['source_station_code'],
-                            source['source_variable_code'], day, cadence, source['aggregation'], minimum)
+                        if source.get('source') == 'noaa_awc':
+                            if source['unit'] != 'mm':
+                                raise ValueError('NOAA rainfall target unit must be mm')
+                            value, completeness = daily_rainfall(rows, day)
+                        else:
+                            value, completeness = daily.aggregate(rows, source['source_station_code'],
+                                source['source_variable_code'], day, cadence, source['aggregation'], 0)
                         value = daily.database_value(value, source)
                         report['processed'] += 1
                         summary['processed'] += 1
-                        if value is None:
+                        quality = 'missing' if value is None else 'partial' if completeness < minimum else 'unreviewed'
+                        if quality != 'unreviewed':
                             report['insufficient'] += 1
                             summary['insufficient'] += 1
-                        else:
-                            buffer.append((index, (source['station_id'], source['variable_id'], 86400,
-                                daily.utc_bounds(day)[0], day, value, 'unreviewed', completeness, 'hcdp_mesonet')))
+                        report['missing_days' if value is None else 'partial_days' if quality == 'partial' else 'complete_days'] += 1
+                        provenance = 'noaa_awc_metar_24h_max' if source.get('source') == 'noaa_awc' else 'hcdp_mesonet'
+                        buffer.append((index, (source['station_id'], source['variable_id'], 86400,
+                            daily.utc_bounds(day)[0], day, value, quality, completeness, provenance)))
                         if len(buffer) >= args.insert_batch_size:
                             insert_batch(conn, buffer, report)
                             last_commit = time.monotonic()
@@ -343,18 +359,18 @@ def main(argv=None):
     if not isinstance(overrides, dict) or any(not isinstance(n, int) or n <= 0 or 86400 % n for n in [interval, *overrides.values()]):
         parser.error('Sampling intervals must be positive integer divisors of 86400')
     token = setting('HCDP_API', setting('HCDP_API_TOKEN')).strip()
-    if not token and not (args.dry_run or args.cached_only):
-        parser.error('Set HCDP_API in .env, or use --dry-run/--cached-only')
-    client = daily.HCDPClient(token, timeout, retries, RequestBudget(args.max_requests))
+    budget = RequestBudget(args.max_requests)
+    client = ProviderClient(daily.HCDPClient(token, timeout, retries, budget), AWCClient(timeout,retries,budget))
     cache = RawCache(args.cache_dir, ttl, args.refresh_cache, args.cached_only)
     started = time.monotonic()
     report = dict(generated_utc=datetime.now(daily.UTC).isoformat(), timezone='Pacific/Pago_Pago',
         status='running', phase='scanning', current=None, mode='backfill' if args.start else 'forward_update',
-        pipeline='range-stage-batch-v1', dry_run=args.dry_run, download_only=args.download_only,
+        pipeline='partial-and-noaa-v2', dry_run=args.dry_run, download_only=args.download_only,
         cached_only=args.cached_only, workers=args.workers, window_days=args.window_days,
         insert_batch_size=args.insert_batch_size, requested=0, inserted=0, unchanged=0, processed=0,
         initial_lookback_days=args.initial_lookback_days,
         insufficient=0, remaining=0, completed_sources=0, downloaded_days=0, cached_days=0,
+        partial_days=0, missing_days=0, complete_days=0,
         finished_windows=0, commit_batches=0, database_seconds=0., sources=[], skipped=[], errors=[])
     floors_path = args.cache_dir / 'scan-floors.json'
     floors = load_floors(floors_path)
@@ -368,7 +384,12 @@ def main(argv=None):
         conn.autocommit = True
         if not args.dry_run and not conn.execute("SELECT pg_try_advisory_lock(hashtext('hcdp-gap-fill')) AS acquired").fetchone()['acquired']:
             raise RuntimeError('Another gap-fill worker is already active')
+        if not args.dry_run:
+            register_source(conn)
         sources = daily.source_rows(conn, args.stations, args.variables)
+        if not token and not (args.dry_run or args.cached_only) and any(s.get('source','mesonet') == 'mesonet' for s in sources):
+            parser.error('Set HCDP_API for Mesonet, or select Airport5101/use cached-only')
+        client.configure(sources)
         mapped = {source['station_code'] for source in sources}
         if not args.stations:
             for station in conn.execute("SELECT code FROM stations WHERE status='active' AND category='weather'"):
@@ -404,7 +425,8 @@ def main(argv=None):
             return 1
     report['status'] = ('partial_failure' if report['errors'] else 'dry_run' if args.dry_run
                         else 'request_limit' if report.get('request_budget_reached')
-                        else 'staged' if args.download_only else 'gaps_remaining' if report['remaining'] else 'complete')
+                        else 'staged' if args.download_only else 'gaps_remaining' if report['remaining']
+                        else 'complete_with_missing' if report['partial_days'] or report['missing_days'] else 'complete')
     report['phase'], report['current'] = 'finished', None
     daily.save_report(args.report, report, started)
     logger.info('Gap fill finished status=%s requests=%d inserted=%d cached_days=%d batches=%d elapsed=%.1fs',

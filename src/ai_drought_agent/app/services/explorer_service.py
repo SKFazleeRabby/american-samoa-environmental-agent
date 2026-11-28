@@ -94,10 +94,13 @@ class ExplorerService:
                     value = None if not best or conflict else best["minimum"] if best["interval_seconds"] == 86400 else best[{"mean": "mean", "min": "minimum", "max": "maximum", "sum": "total"}[method]]
                     if value is not None and (not isfinite(value) or (variable.code == "precipitation" and value < 0)):
                         value = None
+                    completeness = best.get('completeness_pct') if best else 0.
+                    partial = bool(best and best.get('has_partial'))
                     daily.append({"period": day, "end_date": day, "station_code": station.code,
                                   "station_name": station.name, "variable_code": variable.code,
                                   "variable_name": variable.name, "value": value, "unit": variable.unit,
-                                  "aggregation": method, "status": "conflict" if conflict else "observed" if value is not None else "missing",
+                                  "aggregation": method, "status": "conflict" if conflict else "partial" if value is not None and partial else "observed" if value is not None else "missing",
+                                  "completeness_pct": completeness,
                                   "observed_days": int(value is not None), "expected_days": 1})
         return daily, stations, variables
 
@@ -115,7 +118,8 @@ class ExplorerService:
             row = {**group[0], "period": max(period, min(r["period"] for r in group)),
                    "end_date": max(r["end_date"] for r in group), "value": calculate(values, group[0]["aggregation"]),
                    "observed_days": len(values), "expected_days": len(group),
-                   "status": "missing" if not values else "partial" if len(values) != len(group) else "observed"}
+                   "completeness_pct": mean(r['completeness_pct'] for r in group) if all(r.get('completeness_pct') is not None for r in group) else None,
+                   "status": "missing" if not values else "partial" if len(values) != len(group) or any(r['status']=='partial' for r in group) else "observed"}
             result.append(row)
         return sorted(result, key=lambda r: (r["period"], r["station_code"], r["variable_code"]))
 
@@ -130,7 +134,7 @@ class ExplorerService:
                                "variable_name": variable.name, "unit": variable.unit, "aggregation": method,
                                "value": calculate(values, method), "observed_days": len(values), "expected_days": len(group),
                                "coverage_percent": 100 * len(values) / len(group) if group else None,
-                               "status": "unsupported" if not group else "unavailable" if not values else "partial" if len(values) != len(group) else "ok"})
+                               "status": "unsupported" if not group else "unavailable" if not values else "partial" if len(values) != len(group) or any(r['status']=='partial' for r in group) else "ok"})
         return result
 
     @staticmethod
@@ -183,7 +187,7 @@ class ExplorerService:
         points = [{"date": r["period"], "station_code": r["station_code"], "station_name": r["station_name"],
                    "value": r["value"], "second_value": lookup.get((r["period"], r["station_code"], second.code)) if second else None}
                   for r in records if r["variable_code"] == first.code]
-        summary = f"{valid:,} usable observations across {len(stations)} selected stations and {len(variables)} variables from {scope.start_date} through {scope.end_date}. {missing:,} expected supported records are missing or conflicting."
+        summary = f"{valid:,} recorded observations across {len(stations)} selected stations and {len(variables)} variables from {scope.start_date} through {scope.end_date}. {missing:,} expected supported records are missing or conflicting."
         complete = [row for row in statistics if row["variable_code"] == first.code and row["status"] == "ok" and row["value"] is not None]
         if len(complete) > 1:
             high, low = max(complete, key=lambda r: r["value"]), min(complete, key=lambda r: r["value"])
@@ -196,7 +200,9 @@ class ExplorerService:
                     "Rainfall totals describe each station. The explorer does not label a sum across stations as island-average rainfall.",
                     "Line and bar charts preserve station identity and missing days. Scatterplots pair variables on the same station and local day; a relationship is not a causal claim.",
                     "Exports include every matching supported record, including missing-value rows, independently of table pagination.",
-                    "Daily sensor statistics can use partial fine-cadence samples; day availability does not certify complete intraday coverage."],
+                    "Daily sensor statistics can use partial fine-cadence samples; day availability does not certify complete intraday coverage.",
+                    "Completeness is the stored sampling percentage. Partial rainfall is observed accumulation only, not an estimated full-day total; strict drought calculations exclude partial daily summaries.",
+                    "Airport NOAA rainfall uses the maximum reported 24-hour accumulation assigned to its Samoa report date, following the supplied acquisition method."],
                 "data": self.page(records), "chart_data": points, "stations": stations, "variables": variables}
 
     def export_records(self, selection):

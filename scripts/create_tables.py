@@ -29,6 +29,7 @@ def create_tables():
             # Execute as one script: PL/pgSQL function bodies contain semicolons.
             connection.exec_driver_sql((ROOT / 'scripts/sql/003_dashboard_reads.sql').read_text(encoding='utf-8'))
             connection.exec_driver_sql((ROOT / 'scripts/sql/004_explorer_pairs.sql').read_text(encoding='utf-8'))
+            connection.exec_driver_sql((ROOT / 'scripts/sql/005_partial_observations.sql').read_text(encoding='utf-8'))
         print('Application tables, RAG schema and observations hypertable are ready.')
     finally:
         engine.dispose()

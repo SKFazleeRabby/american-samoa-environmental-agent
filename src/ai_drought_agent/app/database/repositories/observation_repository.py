@@ -40,7 +40,7 @@ class ObservationRepository:
             .where(
                 Station.code.in_(station_codes), Variable.code == variable_code,
                 Observation.observed_at >= start, Observation.observed_at < end,
-                Observation.usable(),
+                Observation.recorded(),
             ).subquery()
         )
         stmt = select(ranked).where(ranked.c.sample_row <= per_station_limit).order_by(
@@ -61,7 +61,7 @@ class ObservationRepository:
             .select_from(Observation)
             .join(Station, Observation.station_id == Station.id)
             .join(Variable, Observation.variable_id == Variable.id)
-            .where(Observation.local_date.is_not(None), Observation.usable())
+            .where(Observation.local_date.is_not(None), Observation.recorded())
             .group_by(Station.code, Variable.code, Variable.unit, Observation.interval_seconds, year)
             .order_by(Station.code, Variable.code, Observation.interval_seconds, year)
         )

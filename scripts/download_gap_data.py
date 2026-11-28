@@ -162,11 +162,12 @@ class HCDPClient:
 
 def source_rows(conn, stations, variables):
     rows = conn.execute('''SELECT s.code AS station_code, s.name, src.station_id, src.variable_id,
-        src.source_station_code, src.source_variable_code, v.code AS variable_code, v.aggregation, v.unit
+        src.source_station_code, src.source_variable_code, src.source, src.api_endpoint,
+        v.code AS variable_code, v.aggregation, v.unit
         FROM sources src JOIN stations s ON s.id=src.station_id
         JOIN variables v ON v.id=src.variable_id
         WHERE s.status='active' AND s.category='weather' AND src.is_active
-        AND src.source='mesonet' AND src.source_station_code IS NOT NULL
+        AND src.source IN ('mesonet','noaa_awc') AND src.source_station_code IS NOT NULL
         AND src.source_variable_code IS NOT NULL ORDER BY s.code,v.code''').fetchall()
     return [r for r in rows if (not stations or r['station_code'] in stations)
             and (not variables or r['variable_code'] in variables)]
@@ -241,7 +242,7 @@ def legacy_main(argv=None):
                 'minimum_completeness=%.1f%% report=%s', args.start or 'day after latest usable day per series',
                 end, args.dry_run, args.max_requests or 'unlimited', minimum, args.report)
     with connect() as conn:
-        sources = source_rows(conn, args.stations, args.variables)
+        sources = [s for s in source_rows(conn, args.stations, args.variables) if s.get('source','mesonet') == 'mesonet']
         report['source_count'] = len(sources)
         logger.info('Selected %d station-variable sources; mode=%s; processing requested dates in order',
                     len(sources), report['mode'])

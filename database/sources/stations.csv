@@ -3,7 +3,7 @@ Aasu Uh,1312,UH,353.9,-14.30980833,-170.7715583,weather,active,mesonet
 Aasufou80,,USGS,408.4,-14.31393611,-170.7701056,weather,inactive,
 Aasufou90,,USGS,402.3,-14.31421389,-170.7712167,weather,inactive,
 Afono Uh,1316,UH,81.1,-14.26737778,-170.6506194,weather,active,mesonet
-Airport5101,,NWS,3.0,-14.33166667,-170.7141667,weather,active,synoptic
+Airport5101,NSTU,NWS,3.0,-14.33166667,-170.7141667,weather,active,noaa_awc
 Airport80,,USGS,7.6,-14.3369266,-170.7209097,weather,inactive,
 Aoloafou,,USGS,408.4,-14.30949167,-170.7739944,weather,inactive,
 Aua,,USGS,73.2,-14.26755,-170.6606611,weather,inactive,

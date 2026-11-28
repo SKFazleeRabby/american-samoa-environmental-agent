@@ -138,13 +138,13 @@ async def test_nstu_visualization_agent_through_mcp(monkeypatch, relationship):
         observation(day + timedelta(days=1), 70),
     ]
     humidities = [observation(day, 80), observation(day + timedelta(days=2), 75)]
-    records = {"air_temperature": temperatures, "relative_humidity": humidities}
+    records = {"air_temp": temperatures, "relative_humidity": humidities}
     monkeypatch.setattr(server.stations, "get_all", Mock(return_value=[
         SimpleNamespace(code="Airport5101", name="Pago Pago", timezone=timezone.key,
                         category="weather", status="active"),
     ]))
     monkeypatch.setattr(server.variables, "get_all", Mock(return_value=[
-        SimpleNamespace(code="air_temperature", name="Air temperature", unit="°C",
+        SimpleNamespace(code="air_temp", name="Air temperature", unit="°C",
                         description=None, aggregation="mean"),
         SimpleNamespace(code="relative_humidity", name="Relative humidity", unit="%",
                         description=None, aggregation="mean"),
