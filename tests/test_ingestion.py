@@ -11,7 +11,8 @@ import pytest
 
 SCRIPTS = Path(__file__).resolve().parents[1] / 'scripts'
 sys.path.insert(0, str(SCRIPTS))
-from download_gap_data import HCDPClient, aggregate, download_start, main as download_gaps, missing_days, utc_bounds
+# The daily reference path remains available for differential regression checks.
+from download_gap_data import HCDPClient, aggregate, download_start, legacy_main as download_gaps, missing_days, utc_bounds
 from import_historical import import_data
 from ingestion_common import ROOT, database_url, number, station_code
 

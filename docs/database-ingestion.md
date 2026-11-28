@@ -85,18 +85,41 @@ docker compose logs -f ingest gap-fill rag-init
 docker compose ps -a
 ```
 
-Gap-fill logs include timestamped source numbers, station/variable/date, the gap
-number within that series, HTTP attempts and retry delays, returned record counts,
-completeness, committed inserts, insufficient-data skips, per-source summaries,
-and final totals. A request-start line appears before the network call, so a slow
-request is visible along with its timeout. Credentials are omitted from logs.
+Gap filling uses bounded multi-day range requests (14 days by default), four
+download threads, durable raw-response staging, and a single database writer.
+Daily observations are committed in chunks of up to 250 rows, with a two-second
+flush check between completed windows. HTTP retries use numeric Retry-After when supplied. Responses
+that reach the 10,000-record bound are split; a capped single day is rejected.
+Logs show range requests, attempts/timeouts, staging/cache hits, window progress,
+batch commits, and final totals. Credentials are omitted from logs.
 
-`outputs/ingestion/gap-report.json` is updated atomically before each request and
-after each outcome. While active it has `status: running`, `phase`, `current`,
-`updated_utc`, elapsed time, and cumulative/per-source counters. `remaining` covers
-gaps discovered in sources scanned so far; it does not include unscanned sources.
-After completion, the phase becomes `finished`. These snapshots are monitoring
-information; restarting still discovers gaps from the committed database values.
+`outputs/ingestion/gap-report.json` is updated atomically after planning and each
+completed window. It includes `requested` (actual HTTP attempts, including retries
+and splits), `planned_windows`, `finished_windows`, `downloaded_days`, `cached_days`,
+`inserted`, `insufficient`, `commit_batches`, `database_seconds`, and per-source
+counters. All sources are planned before downloads start, so `remaining` covers
+the complete selected scan. Missing API days stay unfilled and are never zero rain.
+The final phase is `finished`; `gaps_remaining` can mean the API lacks sufficient
+observations, rather than that the worker is still running.
+
+Raw responses, including empty days, are cached under
+`outputs/ingestion/hcdp-cache` for 24 hours by default. They are excluded from Git
+and persist through container replacement. `scan-floors.json` preserves the earliest
+pending scan per series, so parallel/current-first commits cannot hide earlier
+holes after a crash or request limit. The first upgraded run adopts the old gap
+report's backlog. Usable dates are checked through the maintained daily projection
+when available. Explicit `--start` still supports arbitrary historical backfills.
+
+Tuning variables are `HCDP_WORKERS` (1–8, default 4), `HCDP_WINDOW_DAYS` (1–31,
+default 14), `HCDP_INSERT_BATCH_SIZE` (default 250), and
+`HCDP_CACHE_TTL_SECONDS` (default 86400). Known sampling cadence further limits
+window size below the expected record cap. Series without any usable daily history
+receive an initial 30-completed-day fetch, controlled by `HCDP_INITIAL_LOOKBACK_DAYS`
+or `--initial-lookback-days` (0 disables initial seeding). This establishes a
+checkpoint even when the upstream response is empty; `--start` explicitly selects
+longer historical backfills. `--refresh-cache` re-fetches cached days;
+`--cached-only` processes staged responses regardless of age without network calls.
+Concurrent workers for the same database are rejected with an advisory lock.
 
 The database and pgAdmin stay running after the jobs exit. If HCDP is unavailable
 or its token is missing, only `gap-fill` fails; the historical import remains
@@ -133,6 +156,25 @@ To fill a specific range without reimporting history:
 ```powershell
 docker compose run --rm --no-deps gap-fill python scripts/download_gap_data.py --start 2026-08-01 --end 2026-08-31 --max-requests 100
 ```
+
+To fetch the missing data first and then clean/insert it entirely locally, use
+the same scope and cache directory in both phases:
+
+```powershell
+docker compose run --rm --no-deps gap-fill python scripts/download_gap_data.py --download-only --start 2026-08-01 --end 2026-08-31
+docker compose run --rm --no-deps gap-fill python scripts/download_gap_data.py --cached-only --start 2026-08-01 --end 2026-08-31
+```
+
+Normal `docker compose up -d --build` performs both stages in a streaming pipeline
+automatically, without holding the entire backlog in memory. Network responses
+are staged before aggregation; inserts preserve usable existing observations and
+only repair missing/invalid keys. A request-limited run is resumable from staging.
+HCDP's `SM_1_Avg` is a volumetric fraction (m³/m³); ingestion converts it to
+percent when the database variable unit is `%`. Raw staging retains native units,
+so reprocessing cannot double-convert database values. Both API variable-name
+fields (`variable` and `var_id`) are checked when supplied.
+The prior daily implementation is retained under `--legacy-daily` for differential
+benchmarking. See [the measured optimization record](gap-fill-optimization.md).
 
 ## pgAdmin
 

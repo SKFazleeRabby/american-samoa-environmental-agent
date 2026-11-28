@@ -42,8 +42,17 @@ def read_models(monkeypatch):
         explorer_sql = Path('scripts/sql/004_explorer_pairs.sql').read_text()
         connection.exec_driver_sql(explorer_sql)
         connection.exec_driver_sql(explorer_sql)
-    yield engine, factory
-    engine.dispose()
+    try:
+        yield engine, factory
+    finally:
+        # Each opt-in test owns its rows in the disposable test database.
+        # Clear observations first so projection truncate triggers run normally.
+        with engine.begin() as connection:
+            connection.exec_driver_sql('TRUNCATE observations')
+            connection.exec_driver_sql('DELETE FROM sources')
+            connection.exec_driver_sql('DELETE FROM stations')
+            connection.exec_driver_sql('DELETE FROM variables')
+        engine.dispose()
 
 
 def test_backfill_zero_and_live_insert_update_delete(read_models):

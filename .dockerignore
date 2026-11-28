@@ -21,6 +21,7 @@
 !scripts/create_tables.py
 !scripts/import_historical.py
 !scripts/download_gap_data.py
+!scripts/gap_pipeline.py
 !scripts/bootstrap_database.py
 !scripts/bootstrap_rag.py
 !scripts/rag.py

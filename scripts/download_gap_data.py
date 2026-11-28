@@ -14,6 +14,7 @@ import math
 from pathlib import Path
 import tempfile
 import time
+import sys
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
@@ -24,6 +25,10 @@ LOCAL = timezone(timedelta(hours=-11))
 UTC = timezone.utc
 ENDPOINT = 'https://api.hcdp.ikewai.org/mesonet/db/measurements'
 logger = logging.getLogger(__name__)
+
+
+class RecordLimitReached(ValueError):
+    """A range must be split before its observations can be trusted."""
 
 
 def save_report(path, report, started):
@@ -56,7 +61,7 @@ def aggregate(records, station_id, variable_code, day, interval, method, minimum
     for row in records:
         if str(row.get('station_id', station_id)) != str(station_id):
             raise ValueError('HCDP returned an unexpected station')
-        if row.get('var_id', variable_code) != variable_code:
+        if any(row.get(key, variable_code) != variable_code for key in ('var_id', 'variable')):
             raise ValueError('HCDP returned an unexpected variable')
         stamp = datetime.fromisoformat(str(row['timestamp']).replace('Z', '+00:00'))
         if stamp.tzinfo is None:
@@ -82,12 +87,33 @@ def aggregate(records, station_id, variable_code, day, interval, method, minimum
     return (total if method == 'sum' else total / len(values)), completeness
 
 
+def database_value(value, source):
+    """HCDP SM_1_Avg is m³/m³; the application's soil-moisture unit is %."""
+    if value is None or source['source_variable_code'] != 'SM_1_Avg':
+        return value
+    unit = source.get('unit')
+    if unit == '%':
+        converted = value * 100
+        if not math.isfinite(converted):
+            raise ValueError('Nonfinite converted soil moisture')
+        return converted
+    if unit in {'m³/m³', 'm^3/m^3', 'm3/m3'}:
+        return value
+    raise ValueError('Unsupported target soil-moisture unit')
+
+
 class HCDPClient:
-    def __init__(self, token, timeout=45, retries=3):
+    def __init__(self, token, timeout=45, retries=3, budget=None):
         self.token, self.timeout, self.retries = token, timeout, retries
+        self.budget = budget
 
     def fetch(self, station_id, variable_code, day):
-        begin, end = utc_bounds(day)
+        return self.fetch_range(station_id, variable_code, day, day)
+
+    def fetch_range(self, station_id, variable_code, first_day, last_day):
+        begin, _ = utc_bounds(first_day)
+        _, end = utc_bounds(last_day)
+        day = f'{first_day}..{last_day}'
         params = dict(station_ids=station_id, var_ids=variable_code,
                       start_date=begin.isoformat(), end_date=(end - timedelta(seconds=1)).isoformat(),
                       location='american_samoa', row_mode='json', limit=10000)
@@ -95,6 +121,8 @@ class HCDPClient:
                           headers={'Authorization': 'Bearer ' + self.token,
                                    'Accept': 'application/json', 'User-Agent': 'ASDroughtIngestion/1.0'})
         for attempt in range(self.retries + 1):
+            if self.budget is not None:
+                self.budget.reserve()
             attempt_started = time.monotonic()
             logger.info('HCDP station=%s variable=%s date=%s attempt=%d/%d timeout=%.1fs',
                         station_id, variable_code, day, attempt + 1, self.retries + 1, self.timeout)
@@ -106,7 +134,7 @@ class HCDPClient:
                 if not isinstance(payload, list) or any(not isinstance(row, dict) for row in payload):
                     raise ValueError('HCDP returned an unexpected JSON schema')
                 if len(payload) >= 10000:
-                    raise ValueError('HCDP record limit reached; refusing potentially truncated data')
+                    raise RecordLimitReached('HCDP record limit reached; refusing potentially truncated data')
                 logger.info('HCDP response station=%s variable=%s date=%s records=%d elapsed=%.1fs',
                             station_id, variable_code, day, len(payload), time.monotonic() - attempt_started)
                 return payload
@@ -134,7 +162,7 @@ class HCDPClient:
 
 def source_rows(conn, stations, variables):
     rows = conn.execute('''SELECT s.code AS station_code, s.name, src.station_id, src.variable_id,
-        src.source_station_code, src.source_variable_code, v.code AS variable_code, v.aggregation
+        src.source_station_code, src.source_variable_code, v.code AS variable_code, v.aggregation, v.unit
         FROM sources src JOIN stations s ON s.id=src.station_id
         JOIN variables v ON v.id=src.variable_id
         WHERE s.status='active' AND s.category='weather' AND src.is_active
@@ -167,7 +195,7 @@ def download_start(conn, source, explicit_start=None):
     return (latest + timedelta(days=1) if latest is not None else None), latest
 
 
-def main(argv=None):
+def legacy_main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--env-file', type=Path)
     parser.add_argument('--start', type=date.fromisoformat,
@@ -284,6 +312,7 @@ def main(argv=None):
                     records = client.fetch(source['source_station_code'], source['source_variable_code'], day)
                     value, completeness = aggregate(records, source['source_station_code'],
                         source['source_variable_code'], day, cadence, source['aggregation'], minimum)
+                    value = database_value(value, source)
                     if value is None:
                         report['insufficient'] += 1
                         summary['insufficient'] += 1
@@ -341,6 +370,15 @@ def main(argv=None):
                 report['remaining'], report['elapsed_seconds'], args.report)
     print(json.dumps(report, indent=2))
     return 1 if report['errors'] else 0
+
+
+def main(argv=None):
+    arguments = list(sys.argv[1:] if argv is None else argv)
+    if '--legacy-daily' in arguments:
+        arguments.remove('--legacy-daily')
+        return legacy_main(arguments)
+    from gap_pipeline import main as pipeline_main
+    return pipeline_main(arguments)
 
 
 if __name__ == '__main__':
