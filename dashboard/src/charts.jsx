@@ -1,6 +1,11 @@
 import React from 'react';
 import { categoryColor, dateLabel, isNumber, lineSegments, mapCoordinates, number, statusLabel } from './data.js';
 
+export function coverageLabel(row) {
+  if (!row) return 'Coverage unavailable';
+  return `${number(row.record_coverage_pct, 1)}% records · ${isNumber(row.sampling_completeness_pct) ? `${number(row.sampling_completeness_pct, 1)}% sampling completeness` : 'sampling completeness unknown'}`;
+}
+
 export function Empty({ children = 'No usable observations for this period.' }) {
   return <div className="empty-state" role="status"><svg><use href="#info" /></svg><span>{children}</span></div>;
 }
@@ -39,9 +44,9 @@ export function DailyChart({ points = [] }) {
 
 export function TrendChart({ points = [] }) {
   const values = points.map(p => p.cumulative_rainfall_mm);
-  if (!values.some(isNumber)) return <Empty>A complete cumulative series is unavailable because rainfall days are missing.</Empty>;
+  if (!values.some(isNumber)) return <Empty>No recorded rainfall is available to accumulate.</Empty>;
   const max = Math.max(1, ...values.filter(isNumber)) * 1.15;
-  return <svg viewBox="0 0 410 161" role="img" aria-label="Database cumulative rainfall; accumulation stops at a missing day">
+  return <svg viewBox="0 0 410 161" role="img" aria-label="Accumulated available daily rainfall; missing rainfall is not estimated">
     <Grid width={355} height={115} max={max} steps={3} /><Lines values={values} width={355} height={115} max={max} color="#3e9fb6" />
     <DateAxis points={points} width={355} y={153} />
   </svg>;
@@ -66,14 +71,14 @@ export function PercentileChart({ historical }) {
 }
 
 export function ComparisonChart({ stations = [] }) {
-  if (!stations.some(s => isNumber(s.rainfall_mm))) return <Empty>No complete station totals for this window.</Empty>;
+  if (!stations.some(s => isNumber(s.rainfall_mm))) return <Empty>No station readings for this window.</Empty>;
   const max = Math.max(1, ...stations.map(s => s.rainfall_mm).filter(isNumber)) * 1.25;
   const step = 280 / stations.length, width = Math.max(2, Math.min(42, step * .7));
-  return <svg viewBox="0 0 330 235" role="img" aria-label="Complete station rainfall totals in millimeters; missing totals are not zero">
+  return <svg viewBox="0 0 330 235" role="img" aria-label="Available station rainfall in millimeters; coverage varies by station">
     <Grid width={282} height={150} max={max} steps={3} />
     {stations.map((s, i) => {
       const x = 38 + step * i, h = isNumber(s.rainfall_mm) ? s.rainfall_mm / max * 150 : null;
-      return <g key={s.station.code}><title>{s.station.name}: {number(s.rainfall_mm)} mm; {s.missing_days} missing days</title>
+      return <g key={s.station.code}><title>{s.station.name}: {number(s.rainfall_mm)} mm; {coverageLabel(s)}; {s.missing_days} missing days</title>
         {h !== null ? <rect x={x} y={162 - h} width={width} height={h} fill="#92a4b9" rx="2" /> : <text x={x} y="154">—</text>}
         {h !== null && stations.length <= 12 && <text x={x + width / 2} y={154 - h} textAnchor="middle">{number(s.rainfall_mm, 0)}</text>}
         <text x={x} y="184" transform={`rotate(35 ${x} 184)`}>{s.station.code.length > 12 ? `${s.station.code.slice(0, 10)}…` : s.station.code}</text>
@@ -87,7 +92,8 @@ export function StationRows({ stations = [] }) {
   return stations.map(s => <div className="attention-row" key={s.station.code}>
     <span className="station-name"><i className="dot" style={{ background: s.color }} />{s.station.name}</span>
     <span className="station-reading" style={{ color: s.color }}>{number(s.rainfall_mm)}<small>mm</small></span>
-    <span className="station-description">{s.station.code} · {s.missing_days ? `${s.missing_days} missing days` : 'Complete period'}</span>
+    <span className="station-description">{s.observed_days} recorded days · {s.missing_days} missing · {statusLabel(s.status)}</span>
+    <span className="station-description">{coverageLabel(s)}</span>
     <span className="station-description station-detail">{isNumber(s.longest_confirmed_dry_spell_days) ? `${s.longest_confirmed_dry_spell_days} confirmed dry days` : 'Dry run unavailable'}</span>
     <span className="station-description">SPI-3: {isNumber(s.spi?.spi) ? number(s.spi.spi, 2) : statusLabel(s.spi?.status)}</span>
   </div>);
@@ -96,9 +102,10 @@ export function StationRows({ stations = [] }) {
 export function WeeklyBars({ weeks = [] }) {
   if (!weeks.length) return <Empty>No weekly records available.</Empty>;
   return weeks.map(week => <div className="week" key={week.end_date}><small>{dateLabel(week.end_date)}</small>
-    <div title={`${week.start_date} to ${week.end_date}: ${week.missing_days} missing days`} className={`week-block ${week.rainfall_mm === null ? 'future' : week.below_reference ? '' : 'wet'}`}>
+    <div title={`${week.start_date} to ${week.end_date}: ${coverageLabel(week)}; ${week.missing_days} missing days`} className={`week-block ${week.rainfall_mm === null || week.status !== 'ok' ? 'future' : week.below_reference ? '' : 'wet'}`}>
       {number(week.rainfall_mm, 0)}<small>{week.rainfall_mm === null ? 'gap' : 'mm'}</small>
     </div>
+    <small>{number(week.record_coverage_pct, 0)}% records</small><small>{isNumber(week.sampling_completeness_pct) ? `${number(week.sampling_completeness_pct, 0)}% sampling` : 'sampling unknown'}</small>
   </div>);
 }
 

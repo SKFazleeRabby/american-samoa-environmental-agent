@@ -1,7 +1,7 @@
 """Read-only, bounded queries for dashboard sensor summaries and timestamps."""
 from datetime import date
 
-from sqlalchemy import func, select, text
+from sqlalchemy import Integer, func, select, text
 from ai_drought_agent.app.database.repositories.dashboard_reads import has_read_models, timestamp_envelope
 
 from ai_drought_agent.app.database.connection import database
@@ -12,15 +12,29 @@ class DashboardRepository:
     def __init__(self, session_factory=None):
         self.session_factory = session_factory or database.session
 
+    def recorded_rainfall(self, codes, start, end):
+        """Bounded raw readings for descriptive reports, including partial days."""
+        statement = (select(Station.code.label('station_code'), Variable.unit,
+            Observation.local_date, Observation.value, Observation.completeness_pct,
+            Observation.quality_flag).select_from(Observation).join(Station).join(Variable)
+            .where(Station.code.in_(codes), Variable.code == 'precipitation',
+                Observation.interval_seconds == 86400, Observation.local_date.between(start, end),
+                *timestamp_envelope(start, end), Observation.recorded()))
+        with self.session_factory() as session:
+            return [dict(row) for row in session.execute(statement).mappings()]
+
     def sensor_rows(self, codes: list[str], variables: list[str], start: date, end: date):
         """Aggregate samples at each stored cadence before selecting a daily representation."""
         statement = (
             select(Station.code.label("station_code"), Variable.code.label("variable_code"), Variable.unit,
                    Observation.local_date, Observation.interval_seconds,
-                   func.avg(Observation.value).label("value"), func.count().label("samples"))
+                   func.avg(Observation.value).label("value"), func.count().label("samples"),
+                   func.min(Observation.completeness_pct).label('completeness_pct'),
+                   func.count(Observation.completeness_pct).label('known_completeness'),
+                   func.max((Observation.quality_flag == 'partial').cast(Integer)).label('has_partial'))
             .select_from(Observation).join(Station).join(Variable)
             .where(Station.code.in_(codes), Variable.code.in_(variables),
-                   Observation.local_date.between(start, end), Observation.usable(),
+                   Observation.local_date.between(start, end), Observation.recorded(),
                    *timestamp_envelope(start, end),
                    Observation.value.between(-1e308, 1e308))
             .group_by(Station.code, Variable.code, Variable.unit,

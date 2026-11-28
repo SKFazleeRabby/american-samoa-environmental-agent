@@ -35,7 +35,7 @@ class ReportMetadata(BaseModel):
     date_basis: str = "inclusive recorded local dates; completed days only"
     station_codes: list[str]
     scope: Literal["active_station_network", "selected_stations"]
-    aggregation: str = "equal station weights; incomplete station-days leave area gaps"
+    aggregation: str = "descriptive rainfall: daily mean of available stations; SPI and historical comparisons require complete fixed-network coverage"
     generated_at: datetime
     baseline_start_year: int = 1991
     baseline_end_year: int = 2020
@@ -43,7 +43,17 @@ class ReportMetadata(BaseModel):
     notices: list[str] = Field(default_factory=list)
 
 
-class Metric(BaseModel):
+class Coverage(BaseModel):
+    expected_station_days: int = 0
+    observed_station_days: int = 0
+    record_coverage_pct: FiniteFloat = 0
+    sampling_completeness_pct: FiniteFloat | None = None
+    unknown_completeness_days: int = 0
+    partial_days: int = 0
+    status: Literal['ok', 'partial', 'unavailable'] = 'unavailable'
+
+
+class Metric(Coverage):
     code: str
     label: str
     value: FiniteFloat | str | None
@@ -62,7 +72,7 @@ class OverviewOut(BaseModel):
     metrics: list[Metric]
 
 
-class RainfallPoint(BaseModel):
+class RainfallPoint(Coverage):
     date: date
     rainfall_mm: FiniteFloat | None
     cumulative_rainfall_mm: FiniteFloat | None
@@ -72,7 +82,7 @@ class RainfallPoint(BaseModel):
     reporting_stations: int
 
 
-class RainfallOut(BaseModel):
+class RainfallOut(Coverage):
     metadata: ReportMetadata
     unit: str = "mm"
     observed_days: int
@@ -185,7 +195,7 @@ class HistoricalOut(BaseModel):
     windows: list[HistoricalWindow]
 
 
-class WeekOut(BaseModel):
+class WeekOut(Coverage):
     start_date: date
     end_date: date
     rainfall_mm: FiniteFloat | None
@@ -196,11 +206,11 @@ class WeekOut(BaseModel):
 class WeeklyOut(BaseModel):
     metadata: ReportMetadata
     threshold_mm: FiniteFloat
-    note: str = "Trailing seven-day observed totals; reference is user-selected, not a forecast or official drought category."
+    note: str = "Available rainfall accumulated over trailing seven-day windows, with coverage. Reference comparisons require complete known coverage; not forecasts or official drought categories."
     weeks: list[WeekOut]
 
 
-class StationSummary(BaseModel):
+class StationSummary(Coverage):
     station: StationOut
     rainfall_mm: FiniteFloat | None
     missing_days: int

@@ -71,16 +71,20 @@ def test_catalog_is_map_ready_and_filters_status(api_db):
     assert {v["unit"] for v in client.get("/api/v1/variables").json()} == {"mm", "C", "%"}
 
 
-def test_area_rainfall_preserves_gaps_and_stops_cumulative_on_missing_day(api_db):
+def test_area_rainfall_reports_available_station_means_with_coverage(api_db):
     client, _, _ = api_db
     response = client.get("/api/v1/dashboard/rainfall", params=PARAMS)
     assert response.status_code == 200, response.text
     report = response.json()
     assert report["metadata"]["station_codes"] == ["A", "B"]
-    assert [p["rainfall_mm"] for p in report["points"]] == [15, None, 10]
-    assert [p["cumulative_rainfall_mm"] for p in report["points"]] == [15, None, None]
+    assert [p["rainfall_mm"] for p in report["points"]] == [15, 0, 10]
+    assert [p["cumulative_rainfall_mm"] for p in report["points"]] == [15, 15, 25]
     assert [p["reporting_stations"] for p in report["points"]] == [2, 1, 2]
-    assert report["total_rainfall_mm"] is None and report["missing_days"] == 1
+    assert report["total_rainfall_mm"] == 25 and report["missing_days"] == 0
+    assert report['record_coverage_pct'] == pytest.approx(100 * 5 / 6)
+    assert report['sampling_completeness_pct'] is None
+    assert report['unknown_completeness_days'] == 5
+    assert report['status'] == 'partial'
     assert report["points"][0]["historical_mean_mm"] == 40
 
 
@@ -97,6 +101,47 @@ def test_overview_reports_partial_sensor_coverage_and_actual_units(api_db):
     assert metrics["soil_moisture"]["unit"] == "%"
     assert metrics["relative_humidity"]["status"] == "unavailable"
     assert metrics["drought_classification"]["value"] is None
+
+
+def test_partial_rainfall_is_reported_without_changing_scientific_indicators(api_db):
+    client, factory, _ = api_db
+    before = client.get('/api/v1/dashboard/drought', params=PARAMS).json()
+    with factory() as session:
+        from sqlalchemy import update
+        session.execute(update(Observation).where(Observation.variable_id == 1).values(completeness_pct=100))
+        session.add(Observation(station_id=2, variable_id=1, interval_seconds=86400,
+            local_date=date(2025, 1, 2), observed_at=datetime(2025, 1, 2, 12, tzinfo=UTC),
+            value=4, completeness_pct=50, quality_flag='partial'))
+        session.commit()
+    report = client.get('/api/v1/dashboard', params=PARAMS).json()
+    rain = report['rainfall']
+    assert [r['rainfall_mm'] for r in rain['points']] == [15, 2, 10]
+    assert rain['total_rainfall_mm'] == 27
+    assert rain['record_coverage_pct'] == 100
+    assert rain['sampling_completeness_pct'] == pytest.approx(550 / 6)
+    assert rain['partial_days'] == 1 and rain['status'] == 'partial'
+    b = next(r for r in report['stations']['stations'] if r['station']['code'] == 'B')
+    assert b['rainfall_mm'] == 39 and b['observed_days'] == 3 and b['missing_days'] == 0
+    assert b['sampling_completeness_pct'] == pytest.approx(250 / 3)
+    assert b['status'] == 'partial'
+    # Available accumulations cannot turn incomplete scientific inputs into full totals.
+    assert report['drought']['area'] == before['area']
+    assert report['drought']['comparison'] == before['comparison']
+    week = report['weekly']['weeks'][-1]
+    assert week['rainfall_mm'] == 27 and week['below_reference'] is None
+    assert week['record_coverage_pct'] == pytest.approx(100 * 6 / 14)
+    assert report['overview']['metrics'][0]['sampling_completeness_pct'] == pytest.approx(550 / 6)
+
+
+def test_no_readings_stay_null_and_measured_zero_stays_visible(api_db):
+    client, _, _ = api_db
+    empty = client.get('/api/v1/dashboard/rainfall', params={**PARAMS, 'station_codes': 'NoRain'}).json()
+    assert empty['total_rainfall_mm'] is None and empty['status'] == 'unavailable'
+    assert empty['record_coverage_pct'] == 0 and empty['observed_station_days'] == 0
+    zero = client.get('/api/v1/dashboard/rainfall', params={
+        'start_date': '2025-01-02', 'end_date': '2025-01-02', 'station_codes': 'A'}).json()
+    assert zero['total_rainfall_mm'] == 0 and zero['observed_station_days'] == 1
+    assert zero['sampling_completeness_pct'] is None
 
 
 def test_spi_scales_historical_windows_and_rankings_use_existing_services(api_db):
@@ -132,7 +177,8 @@ def test_combined_endpoint_shares_one_historical_rainfall_query(api_db):
     assert len(report["weekly"]["weeks"]) == 8
     assert report["data_status"]["updates"]
     rainfall_queries = [s for s in statements if "observations.interval_seconds =" in s and "observations.local_date BETWEEN" in s]
-    assert len(rainfall_queries) == 1
+    assert len(rainfall_queries) == 2  # One strict baseline query and one bounded descriptive query.
+    assert sum('observations.observed_at >=' in sql for sql in rainfall_queries) == 1
 
 
 def test_station_selection_is_active_only_and_case_insensitive(api_db):
@@ -166,7 +212,7 @@ def test_csv_and_weekly_endpoints_use_real_values_and_unknown_days(api_db):
     assert response.status_code == 200
     assert "text/csv" in response.headers["content-type"]
     assert "A,Station A,15.0,3,0,1" in response.text
-    assert "B,Station B,,2,1,0" in response.text
+    assert "B,Station B,35.0,2,1,0,partial,66.66666666666667,,2" in response.text
     weeks = client.get("/api/v1/dashboard/weekly-rainfall", params={**PARAMS, "weeks": 2}).json()["weeks"]
     assert len(weeks) == 2 and weeks[-1]["end_date"] == "2025-01-03"
     assert all(w["below_reference"] is None for w in weeks)

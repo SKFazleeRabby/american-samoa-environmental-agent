@@ -74,11 +74,13 @@ def data_status(snapshot: Snapshot):
 def station_export(snapshot: Snapshot):
     stream = StringIO(newline="")
     writer = csv.writer(stream)
-    writer.writerow(["station_code", "station_name", "rainfall_mm", "observed_days", "missing_days", "longest_confirmed_dry_spell_days"])
+    writer.writerow(["station_code", "station_name", "rainfall_mm", "observed_days", "missing_days", "longest_confirmed_dry_spell_days",
+                     'status', 'record_coverage_pct', 'sampling_completeness_pct', 'unknown_completeness_days'])
     for row in snapshot.station_summary["stations"]:
         # Prefix formula-like labels so spreadsheet applications do not execute station names.
         safe = lambda value: "'" + value if value.startswith(("=", "+", "-", "@", "\t", "\r")) else value
         writer.writerow([safe(row["station"]["code"]), safe(row["station"]["name"]), row["rainfall_mm"],
-                         row["observed_days"], row["missing_days"], row["longest_confirmed_dry_spell_days"]])
+                         row["observed_days"], row["missing_days"], row["longest_confirmed_dry_spell_days"],
+                         row['status'], row['record_coverage_pct'], row['sampling_completeness_pct'], row['unknown_completeness_days']])
     filename = f"station-rainfall_{snapshot.window.start}_{snapshot.window.end}.csv"
     return Response(stream.getvalue(), media_type="text/csv", headers={"Content-Disposition": f'attachment; filename="{filename}"'})
