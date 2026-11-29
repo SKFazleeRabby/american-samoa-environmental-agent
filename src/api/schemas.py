@@ -29,6 +29,8 @@ class VariableOut(BaseModel):
 
 
 class ReportMetadata(BaseModel):
+    drought_week_start: date | None = None
+    drought_week_end: date | None = None
     assessment_date: date | None = None
     assessment_cutoff_utc: datetime | None = None
     daily_data_cutoff_utc: datetime | None = None

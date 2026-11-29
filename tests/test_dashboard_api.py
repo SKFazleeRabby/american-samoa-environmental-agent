@@ -1,4 +1,4 @@
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
@@ -14,7 +14,7 @@ from ai_drought_agent.app.database.repositories.dashboard_repository import Dash
 from ai_drought_agent.app.services.dashboard_service import DashboardService
 
 
-PARAMS = {"start_date": "2025-01-01", "end_date": "2025-01-03"}
+PARAMS = {"start_date": "2025-01-01", "end_date": "2025-01-03", "weekly_drought": False}
 
 
 @pytest.fixture
@@ -163,7 +163,7 @@ def test_excluded_active_station_stays_in_explorer_but_not_dashboard_or_ai_repos
     catalog = client.get('/api/v1/stations').json()
     gml = next(r for r in catalog if r['code']=='Gml Smo')
     assert gml['status']=='active' and gml['analysis_excluded'] is True
-    explorer = client.post('/api/v1/explorer/records',json={**PARAMS,'station_codes':['Gml Smo'],
+    explorer = client.post('/api/v1/explorer/records',json={**{k: v for k, v in PARAMS.items() if k != 'weekly_drought'},'station_codes':['Gml Smo'],
         'variable_codes':['precipitation'],'resolution':'daily'}).json()
     assert explorer['rows'][0]['value'] == 9999
     assert 'Gml Smo' not in [s.code for s in StationRepository(analysis=True).get_all()]
@@ -336,3 +336,47 @@ def test_weekly_assessment_api_aligns_all_indicators(api_db):
     assert report['weekly']['weeks'][-1]['assessment_date'] == '2025-01-07'
     for params in ({'assessment_date': '2025-01-06'}, {'assessment_date': '2025-01-07', **PARAMS}):
         assert client.get('/api/v1/dashboard', params=params).status_code == 422
+
+
+@pytest.mark.parametrize('start,end,assessment', [
+    ('2026-11-21', '2026-11-28', '2026-11-24'),
+    ('2026-11-19', '2026-11-26', '2026-11-24'),
+    ('2026-11-10', '2026-11-26', '2026-11-24'),
+    ('2026-11-10', '2026-11-20', '2026-11-17'),
+])
+def test_selected_range_uses_last_tuesday_for_drought_only(api_db, start, end, assessment):
+    client, _, _ = api_db
+    report = client.get('/api/v1/dashboard', params={'start_date': start, 'end_date': end}).json()
+    assert report['metadata']['assessment_date'] == assessment
+    assert (report['metadata']['start_date'], report['metadata']['end_date']) == (start, end)
+    cutoff = (date.fromisoformat(assessment) - timedelta(days=1)).isoformat()
+    assert {row['end_date'] for row in report['drought']['area']['spi']['results']} == {cutoff}
+    assert report['historical']['comparison']['end_date'] == cutoff
+    assert report['rainfall']['points'][0]['date'] == start
+    assert report['rainfall']['points'][-1]['date'] == end
+
+
+def test_observations_follow_range_while_drought_stays_on_same_assessment(api_db):
+    client, _, _ = api_db
+    def load(start):
+        response = client.get('/api/v1/dashboard', params={'start_date': start, 'end_date': '2025-01-08'})
+        assert response.status_code == 200, response.text
+        return response.json()
+    first, second = load('2025-01-01'), load('2025-01-02')
+    assert first['metadata']['assessment_date'] == second['metadata']['assessment_date'] == '2025-01-07'
+    assert first['rainfall']['total_rainfall_mm'] == 25
+    assert second['rainfall']['total_rainfall_mm'] == 10
+    assert first['drought']['area'] == second['drought']['area']
+    assert first['historical']['comparison'] == second['historical']['comparison']
+
+
+def test_range_without_tuesday_keeps_observations_and_has_no_drought_status(api_db):
+    client, _, _ = api_db
+    response = client.get('/api/v1/dashboard', params={'start_date': '2025-01-01', 'end_date': '2025-01-03'})
+    assert response.status_code == 200, response.text
+    report = response.json()
+    assert report['metadata']['assessment_date'] is None
+    assert report['rainfall']['total_rainfall_mm'] == 25
+    assert all(row['spi'] is None for row in report['drought']['area']['spi']['results'])
+    assert report['historical']['comparison']['percentile'] is None
+    assert report['weekly']['weeks'] == []

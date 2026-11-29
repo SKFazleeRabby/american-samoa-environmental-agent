@@ -41,6 +41,7 @@ class DashboardWindow:
     threshold_mm: float = 1.0
 
     assessment_date: date | None = None
+    align_drought: bool = False
 
     @classmethod
     def for_assessment(cls, day=None, codes=(), threshold_mm=1.):
@@ -57,8 +58,8 @@ class DashboardWindow:
             raise ValueError("Reporting windows must contain 1–366 inclusive days.")
         if self.start < date(1900, 1, 1):
             raise ValueError("Reporting dates must be on or after 1900-01-01.")
-        if self.end >= datetime.now(ZoneInfo(TIMEZONE)).date():
-            raise ValueError("The reporting period must end on a completed American Samoa local day.")
+        if self.end > datetime.now(ZoneInfo(TIMEZONE)).date():
+            raise ValueError("The reporting period cannot end after today in American Samoa.")
         if not isfinite(self.threshold_mm) or not 0 < self.threshold_mm <= 1000:
             raise ValueError("Dry-day threshold must be finite and between 0 and 1000 mm.")
         if len(self.codes) > 50:
@@ -151,6 +152,7 @@ class DashboardSnapshot:
         self.month = window.end.replace(day=1) if window.assessment_date else window.spi_month
         self.metadata = {
             "start_date": window.start, "end_date": window.end, "days": self.days,
+            "date_basis": "inclusive selected Samoa local dates; today may be incomplete",
             "station_codes": self.codes,
             "scope": "selected_stations" if window.codes else "active_station_network",
             "generated_at": datetime.now(UTC),
@@ -164,12 +166,22 @@ class DashboardSnapshot:
                 "Airport temperature is from METAR; its relative humidity is derived from temperature and dew point. Hourly sensor completeness differs from the binary availability indicator on Airport 24-hour rainfall reports. Soil moisture is not supplied by METAR.",
             ],
         }
-        if window.assessment_date:
-            cutoff = assessment_cutoff(window.assessment_date)
-            self.metadata.update(assessment_date=window.assessment_date, assessment_cutoff_utc=cutoff,
-                daily_data_cutoff_utc=cutoff - timedelta(hours=1), cutoff_lag_hours=1,
-                date_basis='Tuesday assessment; completed Samoa daily totals through Monday')
-            self.metadata['notices'].append('Daily totals end at Tuesday 00:00 Samoa (11:00 UTC), one hour before the USDM 12:00 UTC cutoff. The final hour cannot be reconstructed from daily records. Airport rainfall retains its reported 24-hour observation-date convention.')
+        day = window.assessment_date
+        if window.align_drought:
+            candidate = min(window.end - timedelta(days=(window.end.weekday() - 1) % 7), latest_assessment())
+            day = candidate if candidate >= window.start else None
+        self.assessment_day = day
+        if window.align_drought or day:
+            self.metadata.update(assessment_date=day, drought_week_start=day - timedelta(days=7) if day else None,
+                drought_week_end=day - timedelta(days=1) if day else None)
+            if day:
+                cutoff = assessment_cutoff(day)
+                self.metadata.update(assessment_cutoff_utc=cutoff, daily_data_cutoff_utc=cutoff - timedelta(hours=1), cutoff_lag_hours=1)
+                self.metadata['notices'].append('Drought indicators use the last eligible Tuesday in the selected range, with completed daily data through Monday, one hour before the Tuesday 12:00 UTC cutoff. Other observations follow the selected dates. Airport rainfall retains its reported 24-hour observation-date convention.')
+            else:
+                self.metadata['notices'].append('No eligible Tuesday assessment falls in the selected date range. Drought indicators are unavailable; other observations still follow the selected dates.')
+        if window.end == datetime.now(ZoneInfo(TIMEZONE)).date():
+            self.metadata['notices'].append('The selected range includes today in Samoa. Today may be incomplete; available readings are shown with coverage.')
         if service.cache_seconds:
             self.metadata['notices'].append(f'Observation inputs may be cached for up to {service.cache_seconds} seconds.')
 
@@ -244,7 +256,20 @@ class DashboardSnapshot:
         return mean(values) if values else None
 
     @cached_property
+    def drought_snapshot(self):
+        # Reuse the database-backed rainfall batch; only the assessment window changes.
+        day = self.assessment_day or min(self.window.end - timedelta(days=(self.window.end.weekday() - 1) % 7), latest_assessment())
+        day = max(day, date(1900, 1, 9))
+        child = DashboardSnapshot(self.service, DashboardWindow.for_assessment(day, self.window.codes, self.window.threshold_mm), self.stations)
+        child.rain_by_station = self.rain_by_station if self.assessment_day else {code: {} for code in self.codes}
+        child.rain_rows = self.rain_rows if self.assessment_day else []
+        child.metadata = {**self.metadata}
+        return child
+
+    @cached_property
     def drought(self):
+        if self.window.align_drought:
+            return self.drought_snapshot.drought
         def assess(series, codes, confirmed_series):
             report = {"spi": self.drought_service.spi_report(series, self.month, through_date=self.window.end if self.window.assessment_date else None),
                     "dry_spell": self.drought_service.longest_dry_spell(confirmed_series, self.window.start, self.window.end, self.window.threshold_mm),
@@ -292,6 +317,8 @@ class DashboardSnapshot:
 
     @cached_property
     def historical(self):
+        if self.window.align_drought:
+            return self.drought_snapshot.historical
         start = rolling_start(self.window.end, 3) if self.window.assessment_date else self.window.start
         kwargs = dict(lookback_months=3) if self.window.assessment_date else {}
         comparison = self.drought_service.historical_comparison(self.area, start, self.window.end, **kwargs)
@@ -333,6 +360,8 @@ class DashboardSnapshot:
             unknown_completeness_days=unknown, partial_days=partial_days)
 
     def weekly(self, weeks=8, reference_mm=25.):
+        if self.window.align_drought:
+            return self.drought_snapshot.weekly(weeks, reference_mm) if self.assessment_day else {"metadata": self.metadata, "threshold_mm": reference_mm, "weeks": []}
         rows = []
         for offset in reversed(range(weeks)):
             end = self.window.end - timedelta(days=7 * offset)

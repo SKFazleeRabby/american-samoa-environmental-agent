@@ -88,3 +88,18 @@ export function assessmentDates(day, now = new Date()) {
   const iso = offset => new Date(selected.getTime() + offset * 86400000).toISOString().slice(0, 10);
   return { start: iso(-7), end: iso(-1), assessment_date: iso(0) };
 }
+
+
+export function localToday(now = new Date()) {
+  const day = new Date(`${completedLocalDate(now)}T12:00:00Z`);
+  day.setUTCDate(day.getUTCDate() + 1);
+  return day.toISOString().slice(0, 10);
+}
+
+export function assessmentInRange(dates, now = new Date()) {
+  const last = new Date(`${dates.end}T12:00:00Z`);
+  last.setUTCDate(last.getUTCDate() - (last.getUTCDay() + 5) % 7);
+  const latest = assessmentDates(undefined, now).assessment_date;
+  const day = [last.toISOString().slice(0, 10), latest].sort()[0];
+  return day >= dates.start ? day : null;
+}

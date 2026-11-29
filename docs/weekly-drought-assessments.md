@@ -2,8 +2,12 @@
 
 The dashboard uses our calculated SPI-3 USDM-equivalent category, not the official
 published USDM designation. It updates by Tuesday assessment date rather than by
-the most recently completed calendar month. Previous/next week and the Tuesday
-date picker select the assessment consistently across the dashboard.
+the most recently completed calendar month. The unrestricted date picker and
+10/30/90-day presets control the observation range. Only drought calculations
+use the last eligible Tuesday inside that range; the assessment week is the
+preceding Tuesday through Monday, labelled by the assessment Tuesday. Ranges
+without an eligible Tuesday show unavailable drought indicators. Today may be
+selected for observations; partial and missing records retain completeness.
 
 USDM reference: https://droughtmonitor.unl.edu/DmData/OCONUSDroughtStatus.aspx
 The assessment cutoff is Tuesday 12:00 UTC (01:00 American Samoa). Our stored
@@ -17,7 +21,8 @@ For the November 24, 2026 assessment:
 
 | Measure | Inclusive observation dates |
 | --- | --- |
-| Weekly rainfall, sensors, station summaries, confirmed dry spells | November 17–23, 2026 |
+| Drought assessment week and drought-report confirmed dry spells | November 17–23, 2026 |
+| Rainfall, sensors, station summaries and observation charts | Selected date range |
 | SPI-3 and paired historical percentile | August 24–November 23, 2026 |
 | SPI-6 and paired historical percentile | May 24–November 23, 2026 |
 | SPI-12 and paired historical percentile | November 24, 2025–November 23, 2026 |
@@ -38,12 +43,18 @@ reproduce the official USDM's expert synthesis of indicators and impacts.
 Weekly history recomputes from current stored observations and can change after
 historical backfills; these are not immutable published assessments.
 
-`GET /api/v1/dashboard?assessment_date=2026-11-24` selects this weekly report.
-Omitting date parameters selects the latest Tuesday whose cutoff has passed.
-Non-Tuesdays, future cutoffs, and assessment dates mixed with custom dates,
-`days`, or `ending_month` are rejected. Explicit custom `start_date`/`end_date`,
-`days`, or `ending_month` queries retain the legacy custom-report behavior for
-API compatibility; the dashboard UI always requests weekly assessments.
+`GET /api/v1/dashboard?start_date=2026-11-21&end_date=2026-11-28`
+keeps observations on November 21-28 and selects November 24 drought conditions.
+November 19-26 and November 10-26 also select November 24; November 10-20
+selects November 17. Metadata separates `start_date`/`end_date` from
+`assessment_date`, `drought_week_start`, and `drought_week_end`.
+
+Without date parameters the API defaults to ten days ending today in Samoa.
+The explicit `assessment_date` endpoint remains available for a standalone
+weekly report. Legacy API clients can request `weekly_drought=false` or an
+explicit `ending_month`; the dashboard uses the default weekly drought policy.
+All observation and baseline values come from database repositories, with no
+synthetic values, interpolation, or missing-to-zero substitution.
 
 ## Verified November 24 assessment
 
@@ -67,3 +78,23 @@ production build succeeded. Live API and browser checks confirmed November 17
 D1, November 24 D2, matching SPI-3/percentile dates, all three SPI cutoffs, and
 the latest-assessment default. Browser proof is saved locally as
 `outputs/ingestion/weekly-assessment-dashboard.jpg`.
+
+## Arbitrary observation range verification
+
+After separating observation ranges from drought dates, 83 backend tests and
+28 frontend tests passed, and the production Docker build succeeded. Direct
+database verification read 25,792 recorded rainfall rows across six eligible
+stations and recomputed all three SPI values and their percentiles, matching
+the deployed API within 1e-12 for SPI and exactly for percentile.
+
+| Selected range in 2026 | Drought assessment | Selected-range rainfall | SPI-3 | Category |
+| --- | --- | ---: | ---: | --- |
+| November 21–28 | November 24 | 64.085 mm | -1.381627 | D2 |
+| November 19–26 | November 24 | 62.966 mm | -1.381627 | D2 |
+| November 10–26 | November 24 | 90.888 mm | -1.381627 | D2 |
+| November 10–20 | November 17 | 32.307 mm | -1.234064 | D1 |
+
+The local verification artifact is
+`outputs/ingestion/selected-range-drought-verification.json` (ignored by Git).
+The new date-range UI visual check was blocked by a browser security-review
+timeout; the earlier screenshot above shows the prior weekly-only controls.

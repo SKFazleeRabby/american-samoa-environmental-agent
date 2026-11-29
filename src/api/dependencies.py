@@ -14,6 +14,7 @@ def get_dashboard_service(request: Request) -> DashboardService:
 
 def reporting_window(
     assessment_date: date | None = None,
+    weekly_drought: bool = True,
     days: Annotated[int | None, Query(ge=1, le=366)] = None,
     start_date: date | None = None,
     end_date: date | None = None,
@@ -21,15 +22,15 @@ def reporting_window(
     ending_month: Annotated[str | None, Query(pattern=r"^\d{4}-\d{2}$")] = None,
     threshold_mm: Annotated[float, Query(gt=0, le=1000, allow_inf_nan=False)] = 1.,
 ) -> DashboardWindow:
-    if assessment_date is not None or (start_date is None and end_date is None and ending_month is None and days is None):
+    if assessment_date is not None:
         if start_date is not None or end_date is not None or ending_month is not None or days is not None:
             raise ValueError('Do not combine assessment_date with custom dates or ending_month.')
         return DashboardWindow.for_assessment(assessment_date, tuple(station_codes or ()), threshold_mm)
     if start_date is not None and end_date is None:
         raise ValueError("Provide end_date when start_date is specified.")
-    end = end_date or (datetime.now(ZoneInfo(TIMEZONE)).date() - timedelta(days=1))
+    end = end_date or datetime.now(ZoneInfo(TIMEZONE)).date()
     start = start_date or (end - timedelta(days=(days or 10) - 1))
-    return DashboardWindow(start, end, tuple(station_codes or ()), ending_month, threshold_mm)
+    return DashboardWindow(start, end, tuple(station_codes or ()), ending_month, threshold_mm, align_drought=weekly_drought and ending_month is None)
 
 
 def get_snapshot(

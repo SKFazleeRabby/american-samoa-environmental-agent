@@ -2,7 +2,8 @@
 
 React + Vite dashboard connected to the database-backed FastAPI service in `src/api`. All displayed observations, units, SPI results, historical comparisons, station metadata, alerts, and timestamps come from the API. There is no mock-data fallback.
 
-The dashboard defaults to calculated Tuesday drought assessments. SPI-3/6/12
+The dashboard accepts arbitrary observation date ranges. Drought indicators use
+the last eligible Tuesday inside the selected range. SPI-3/6/12
 share a completed-Monday cutoff, with a matched percentile for each lookback;
 the historical chart uses the SPI-3 window. See
 [weekly assessment dates and limitations](../docs/weekly-drought-assessments.md).

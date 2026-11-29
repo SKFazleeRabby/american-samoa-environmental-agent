@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { completedLocalDate, rangeDates, assessmentDates, number, lineSegments, mapCoordinates, stationRows, updatesByVariable } from '../src/data.js';
+import { completedLocalDate, rangeDates, assessmentDates, assessmentInRange, localToday, number, lineSegments, mapCoordinates, stationRows, updatesByVariable } from '../src/data.js';
 
 test('report dates use the last completed Samoa day, not UTC or the browser timezone', () => {
   assert.equal(completedLocalDate(new Date('2026-11-20T08:00:00Z')), '2026-11-18');
@@ -56,4 +56,17 @@ test('weekly assessment rolls over at Tuesday 12 UTC and ends Monday', () => {
   assert.deepEqual(assessmentDates(undefined, new Date('2026-11-24T12:00:00Z')), { start: '2026-11-17', end: '2026-11-23', assessment_date: '2026-11-24' });
   assert.throws(() => assessmentDates('2026-11-23'), /Tuesday/);
   assert.throws(() => assessmentDates('2026-12-01', new Date('2026-11-28T12:00:00Z')), /cutoff/);
+});
+
+
+test('arbitrary observation ranges select their last Tuesday assessment', () => {
+  const now = new Date('2026-11-29T03:00:00Z');
+  for (const [start, end, expected] of [
+    ['2026-11-21', '2026-11-28', '2026-11-24'],
+    ['2026-11-19', '2026-11-26', '2026-11-24'],
+    ['2026-11-10', '2026-11-26', '2026-11-24'],
+    ['2026-11-10', '2026-11-20', '2026-11-17'],
+    ['2026-11-25', '2026-11-28', null],
+  ]) assert.equal(assessmentInRange({ start, end }, now), expected);
+  assert.equal(localToday(now), '2026-11-28');
 });
