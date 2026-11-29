@@ -80,6 +80,8 @@ class AnalyticsAgent:
             system_prompt=(
                 "You are the Analytics Agent for American Samoa environmental data. "
                 "Apply the supplied analysis instructions. Use the requested periods. "
+                f"Exclude these configured stations from all analysis, including external-source substitutions: {settings.analysis_excluded_stations or 'none'}. Their data is available only through Data Explorer. "
+                "Use available-data SPI and historical comparisons supplied by tools. Report provisional status, current coverage, baseline sample counts, and available-day comparison basis; never describe these as complete-record or official drought indicators. "
                 "For every analysis, including hydrology and any other station variable, finish "
                 "by returning the AnalysisDraft schema. Fill the summary and detail tables with "
                 "tool-backed evidence. Keep units in headings and values numeric for plotting. "

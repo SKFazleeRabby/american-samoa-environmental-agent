@@ -1,6 +1,7 @@
 from calendar import monthrange
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
+from math import fsum
 
 from fastmcp import FastMCP
 from ai_drought_agent.app.tools.document_tools import (
@@ -21,6 +22,7 @@ from ai_drought_agent.app.services.drought_service import (
 from ai_drought_agent.app.services.observation_preview import observation_preview
 from ai_drought_agent.app.services.station_analysis_service import StationAnalysisService
 from ai_drought_agent.app.config.semantic_registry import resolve_variable_code
+from ai_drought_agent.app.config.station_policy import analysis_allowed, require_analysis_station
 from ai_drought_agent.app.services.visualization_service import VisualizationService
 
 
@@ -28,12 +30,12 @@ mcp = FastMCP("American Samoa Environmental Data")
 mcp.tool(search_documents)
 mcp.tool(get_document_passage)
 mcp.tool(get_document_metadata)
-stations = StationRepository()
+stations = StationRepository(analysis=True)
 variables = VariableRepository()
 observations = ObservationRepository()
 analytics = AnalyticsQueryRepository()
 visual = VisualizationService()
-drought = DroughtService()
+drought = DroughtService(available_data=True)
 
 
 @mcp.tool
@@ -57,10 +59,11 @@ def calculate_longest_dry_run(daily_precip_mm: list[float], threshold_mm: float 
 
 
 def _known_drought_stations() -> dict[str, Station]:
-    return {station.code.casefold(): station for station in stations.get_all(category="all", status="all")}
+    return {station.code.casefold(): station for station in stations.get_all(category="all", status="all") if analysis_allowed(station.code)}
 
 
 def _drought_station(station_code: str, known_stations: dict[str, Station]) -> Station:
+    require_analysis_station(_resolve_station_code(station_code.strip().casefold()))
     code = station_code.strip().casefold()
     station = known_stations.get(code) or known_stations.get(_resolve_station_code(code).casefold())
     if station is None:
@@ -82,9 +85,26 @@ def _completed_day_range(start: date, end: date, timezone: str) -> None:
         raise ValueError("The reporting period must end on a completed local day.")
 
 
-def _daily_precipitation(station_code: str, start: date, end: date) -> dict[date, float]:
+def _daily_precipitation(station_code: str, start: date, end: date, *, qualifying_only=False) -> dict[date, float]:
     rows = observations.get_daily_observations(station_code, "precipitation", start, end)
-    return drought.daily_rainfall(rows)
+    return drought.daily_rainfall([r for r in rows if not qualifying_only or r.get('quality_flag') != 'partial'])
+
+
+def _report_coverage(rows, codes, start, end):
+    normalized = [dict(row, station_code=row.get('station_code', codes[0])) for row in rows]
+    daily = drought.rainfall_by_station(normalized, codes)
+    groups = {}
+    for row in normalized:
+        code, day = row['station_code'], row['local_date']
+        if code in codes and start <= day <= end and day in daily[code]:
+            groups.setdefault((code, day), []).append(row.get('completeness_pct'))
+    percentages = [min(pcts) if all(p is not None for p in pcts) else None for pcts in groups.values()]
+    expected = ((end-start).days+1) * len(codes)
+    unknown = sum(p is None for p in percentages)
+    return dict(observed_station_days=len(groups), expected_station_days=expected,
+        record_coverage_pct=100 * len(groups) / expected,
+        sampling_completeness_pct=None if unknown else fsum(percentages) / expected,
+        unknown_completeness_days=unknown)
 
 
 def _spi_month(ending_month: str | None, timezone: str, through: date | None = None) -> date:
@@ -114,16 +134,21 @@ def _comparison_data_bounds(start: date, end: date) -> tuple[date, date]:
 
 @mcp.tool
 def calculate_spi(station_code: str, ending_month: str | None = None) -> dict:
-    """Report SPI-3, SPI-6 and SPI-12 with SPI-based USDM categories for an active station.
+    """Report provisional available-data SPI-3/6/12 and coverage for an eligible active station.
 
     Supply a station code or alias and optionally a local calendar month as YYYY-MM.
     Defaults to the most recent completed local calendar month.
-    Reads station precipitation and calibrates against 1991–2020 ending months.
+    Calibrate available-day rainfall means against matched 1991–2020 windows.
+    Partial data and fewer than 30 baseline years may contribute; report the
+    provisional status, coverage, and actual baseline sample count.
     """
     station = _active_drought_station(station_code)
     month = _spi_month(ending_month, station.timezone)
-    daily = _daily_precipitation(station.code, *_spi_data_bounds(month))
-    return {"station_code": station.code, "ending_month": month.isoformat()[:7], **drought.spi_report(daily, month)}
+    rows = observations.get_daily_observations(station.code, 'precipitation', *_spi_data_bounds(month))
+    report = drought.spi_report(drought.daily_rainfall(rows), month)
+    for row in report['results']:
+        row.update(_report_coverage(rows, [station.code], row['start_date'], row['end_date']))
+    return {"station_code": station.code, "ending_month": month.isoformat()[:7], **report}
 
 
 @mcp.tool
@@ -134,7 +159,7 @@ def get_longest_dry_spell(station_code: str, start_date: date, end_date: date, t
     """
     station = _active_drought_station(station_code)
     _completed_day_range(start_date, end_date, station.timezone)
-    daily = _daily_precipitation(station.code, start_date, end_date)
+    daily = _daily_precipitation(station.code, start_date, end_date, qualifying_only=True)
     return {"station_code": station.code, **drought.longest_dry_spell(daily, start_date, end_date, threshold_mm)}
 
 
@@ -142,12 +167,14 @@ def get_longest_dry_spell(station_code: str, start_date: date, end_date: date, t
 def compare_historical_rainfall(station_code: str, start_date: date, end_date: date) -> dict:
     """Compare active-station rainfall over inclusive local dates to matching 1991–2020 windows.
 
-    Returns rainfall, reference mean, percent of normal, empirical percentile and sample coverage.
+    Compare available daily rainfall means and report provisional percent-of-normal,
+    empirical percentile, recorded rainfall sum, and current/baseline coverage.
     """
     station = _active_drought_station(station_code)
     _completed_day_range(start_date, end_date, station.timezone)
-    daily = _daily_precipitation(station.code, *_comparison_data_bounds(start_date, end_date))
-    return {"station_code": station.code, **drought.historical_comparison(daily, start_date, end_date)}
+    rows = observations.get_daily_observations(station.code, 'precipitation', *_comparison_data_bounds(start_date, end_date))
+    return {"station_code": station.code, **drought.historical_comparison(drought.daily_rainfall(rows), start_date, end_date),
+        **_report_coverage(rows, [station.code], start_date, end_date)}
 
 
 @mcp.tool
@@ -163,7 +190,9 @@ def calculate_area_drought(
 
     By default use active stations with stored daily rainfall. For a specific island,
     supply its verified station codes or aliases. Give all selected stations equal
-    weight per local day and treat a day with missing station rainfall as a gap.
+    weight per local day using whichever eligible stations have readings.
+    SPI and historical comparisons use available-day means and report provisional
+    results with coverage and baseline sample counts.
     Supply both inclusive dates for the dry spell and rainfall comparison, or omit
     them to use the SPI-3 window. SPI defaults to the last full local calendar month
     through end_date, or the latest complete local month when no dates are provided.
@@ -200,6 +229,7 @@ def calculate_area_drought(
         start, end = min(start, comparison_start), max(end, comparison_end)
     rows = observations.get_multi_station_daily_observations(codes, "precipitation", start, end)
     daily_by_station = drought.rainfall_by_station(rows, codes)
+    qualifying = drought.rainfall_by_station([r for r in rows if r.get('quality_flag') != 'partial'], codes)
     daily = drought.average_daily_rainfall(daily_by_station)
     spi = drought.spi_report(daily, month)
     if start_date is None or end_date is None:
@@ -209,22 +239,29 @@ def calculate_area_drought(
     report = {
         "scope": scope,
         "station_codes": codes,
-        "aggregation": "equal_weight_mean_of_all_selected_stations_per_local_day",
+        "aggregation": "equal_weight_mean_of_available_eligible_stations_per_local_day",
+        "provisional": True,
         "spi": {"ending_month": month.isoformat()[:7], **spi},
-        "dry_spell": drought.longest_dry_spell(daily, start_date, end_date, threshold_mm),
+        "dry_spell": drought.longest_dry_spell(DroughtService().average_daily_rainfall(qualifying), start_date, end_date, threshold_mm),
         "historical_comparison": drought.historical_comparison(daily, start_date, end_date),
     }
+    for result in [*report['spi']['results'], report['historical_comparison']]:
+        result.update(_report_coverage(rows, codes, result['start_date'], result['end_date']))
     if include_station_comparison:
         station_reports = [
             {
                 "station_code": code,
                 "spi": drought.spi_report(series, month),
-                "dry_spell": drought.longest_dry_spell(series, start_date, end_date, threshold_mm),
+                "dry_spell": drought.longest_dry_spell(qualifying[code], start_date, end_date, threshold_mm),
                 "historical_comparison": drought.historical_comparison(series, start_date, end_date),
             }
             for code, series in daily_by_station.items()
         ]
         report["station_analyses"] = station_reports
+        for station_report in station_reports:
+            for result in [*station_report['spi']['results'], station_report['historical_comparison']]:
+                result.update(_report_coverage([r for r in rows if r['station_code']==station_report['station_code']],
+                    [station_report['station_code']], result['start_date'], result['end_date']))
         report["station_comparison"] = drought.compare_station_reports(station_reports)
     return report
 
@@ -263,7 +300,7 @@ def list_stations(category: str = "weather", status: str = "active") -> list[dic
     return [{
       "code": row.code, "name": row.name, "timezone": row.timezone,
       "category": row.category, "status": row.status
-    } for row in rows]
+    } for row in rows if analysis_allowed(row.code)]
 
 @mcp.tool
 def station_resolver(station_code: str) -> str:
@@ -294,7 +331,9 @@ def _resolve_station_code(station_code: str) -> str:
         "aunuu": "Aunuu Uh",
         "afono": "Afono Uh",
         "poloa": "Poloa Uh",
-        "vaipito": "Vaipito Uh"
+        "vaipito": "Vaipito Uh",
+        "smo": "Gml Smo",
+        "gml smo": "Gml Smo"
     }
 
     code = station_code.strip().lower()
@@ -345,7 +384,8 @@ def compare_station_rainfall(start_date: date, end_date: date, station_codes: li
     """Rank station rainfall totals in one query over inclusive completed local dates.
 
     Defaults to stations with stored daily precipitation. Returns tied wettest/driest
-    stations, mm totals, and coverage. Incomplete totals are unavailable.
+    stations, recorded mm accumulations, and coverage. Partial sums are reported
+    without extrapolation; only complete comparable sums enter wettest/driest rankings.
     """
     _completed_day_range(start_date, end_date, "Pacific/Pago_Pago")
     codes = (

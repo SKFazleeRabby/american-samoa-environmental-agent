@@ -1,5 +1,9 @@
 # Dashboard reporting with available data
 
+The later [analysis eligibility and available-data policy](analysis-policy.md)
+supersedes the strict SPI/historical rules recorded below. Those reports now use
+provisional available-day means and configurable station exclusions.
+
 Updated November 28, 2026. Descriptive rainfall panels now show available
 observations, including partial daily accumulations, alongside their coverage.
 

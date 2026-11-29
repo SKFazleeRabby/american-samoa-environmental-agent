@@ -15,7 +15,8 @@ import time
 
 import download_gap_data as daily
 from ingestion_common import OBSERVATION_GAP_FILL, ROOT, configure, connect, setting
-from noaa_awc import AWCClient, ProviderClient, register_source, oldest_available_day, daily_rainfall
+from noaa_awc import AWCClient, ProviderClient, register_source, oldest_available_day, daily_rainfall, daily_sensor
+from noaa_gml import GMLClient, register_source as register_gml
 
 logger = logging.getLogger(__name__)
 
@@ -222,6 +223,8 @@ def plan(conn, sources, args, report, overrides, interval, floors=None):
         if start <= args.end:
             floors[key] = str(min(start, previous) if previous else start)
         cadence = overrides.get(source['source_variable_code'], interval)
+        if source.get('source') in {'noaa_gml', 'noaa_awc'}:
+            cadence = 3600
         size = min(args.window_days, max(1, 9000 // (86400 // cadence)))
         if source.get('source') == 'noaa_awc':
             size = min(size,2)
@@ -269,9 +272,12 @@ def run(conn, tasks, client, cache, args, report, started, minimum):
                         if args.download_only:
                             continue
                         if source.get('source') == 'noaa_awc':
-                            if source['unit'] != 'mm':
-                                raise ValueError('NOAA rainfall target unit must be mm')
-                            value, completeness = daily_rainfall(rows, day)
+                            if source['variable_code'] == 'precipitation':
+                                if source['unit'] != 'mm':
+                                    raise ValueError('NOAA rainfall target unit must be mm')
+                                value, completeness = daily_rainfall(rows, day)
+                            else:
+                                value, completeness = daily_sensor(rows, day)
                         else:
                             value, completeness = daily.aggregate(rows, source['source_station_code'],
                                 source['source_variable_code'], day, cadence, source['aggregation'], 0)
@@ -283,7 +289,10 @@ def run(conn, tasks, client, cache, args, report, started, minimum):
                             report['insufficient'] += 1
                             summary['insufficient'] += 1
                         report['missing_days' if value is None else 'partial_days' if quality == 'partial' else 'complete_days'] += 1
-                        provenance = 'noaa_awc_metar_24h_max' if source.get('source') == 'noaa_awc' else 'hcdp_mesonet'
+                        provenance = ('noaa_gml_hourly' if source.get('source') == 'noaa_gml' else
+                            'noaa_awc_metar_24h_max' if source.get('source') == 'noaa_awc' and source['variable_code'] == 'precipitation' else
+                            'noaa_awc_rh_derived' if source.get('source') == 'noaa_awc' and source['variable_code'] == 'relative_humidity' else
+                            'noaa_awc_hourly_mean' if source.get('source') == 'noaa_awc' else 'hcdp_mesonet')
                         buffer.append((index, (source['station_id'], source['variable_id'], 86400,
                             daily.utc_bounds(day)[0], day, value, quality, completeness, provenance)))
                         if len(buffer) >= args.insert_batch_size:
@@ -360,7 +369,8 @@ def main(argv=None):
         parser.error('Sampling intervals must be positive integer divisors of 86400')
     token = setting('HCDP_API', setting('HCDP_API_TOKEN')).strip()
     budget = RequestBudget(args.max_requests)
-    client = ProviderClient(daily.HCDPClient(token, timeout, retries, budget), AWCClient(timeout,retries,budget))
+    client = ProviderClient(daily.HCDPClient(token, timeout, retries, budget), AWCClient(timeout,retries,budget),
+        GMLClient(args.cache_dir.parent / 'noaa-gml', timeout, retries, budget))
     cache = RawCache(args.cache_dir, ttl, args.refresh_cache, args.cached_only)
     started = time.monotonic()
     report = dict(generated_utc=datetime.now(daily.UTC).isoformat(), timezone='Pacific/Pago_Pago',
@@ -386,6 +396,7 @@ def main(argv=None):
             raise RuntimeError('Another gap-fill worker is already active')
         if not args.dry_run:
             register_source(conn)
+            register_gml(conn)
         sources = daily.source_rows(conn, args.stations, args.variables)
         if not token and not (args.dry_run or args.cached_only) and any(s.get('source','mesonet') == 'mesonet' for s in sources):
             parser.error('Set HCDP_API for Mesonet, or select Airport5101/use cached-only')
@@ -428,6 +439,7 @@ def main(argv=None):
                         else 'staged' if args.download_only else 'gaps_remaining' if report['remaining']
                         else 'complete_with_missing' if report['partial_days'] or report['missing_days'] else 'complete')
     report['phase'], report['current'] = 'finished', None
+    report['gml_annual_files'] = list(client.gml.files.values())
     daily.save_report(args.report, report, started)
     logger.info('Gap fill finished status=%s requests=%d inserted=%d cached_days=%d batches=%d elapsed=%.1fs',
         report['status'], report['requested'], report['inserted'], report['cached_days'], report['commit_batches'], report['elapsed_seconds'])

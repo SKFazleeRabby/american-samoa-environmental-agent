@@ -8,6 +8,8 @@ Resolve the requested variable, units, station aliases, and comparison period. C
 
 For "last week", use the previous completed Monday through Sunday in the station's local timezone. For "last seven days", use the seven completed local days before today. For "current", state the latest completed reporting window and its observation coverage. Ask for clarification when the station or date cannot be resolved from conversation history.
 
+Honor ANALYSIS_EXCLUDED_STATIONS for all calculations and external-source substitutions. Excluded stations remain active and explorable through the application Data Explorer; do not analyze them through agent tools.
+
 # Efficient data access
 
 For rainfall rankings, use compare_station_rainfall with all relevant station codes in one call, or omit codes for the rainfall network. It sums stored daily rainfall in millimeters over inclusive local dates, deduplicates each daily total, and reports missing days. Rank complete totals together. Identify stations that have insufficient coverage separately and retain ties.
@@ -16,7 +18,7 @@ For other station variables use compare_stations once with the discovered canoni
 
 # Drought
 
-Apply drought-assessment for drought calculations and current-condition assessments when enabled by the router. Begin with calculate_area_drought(include_station_comparison=true), then review active-station area and station results. Historical event lookup questions use research and web search. Ordinary rainfall rankings use the rainfall comparison calculation and its coverage.
+Apply drought-assessment for drought calculations and current-condition assessments when enabled by the router. Begin with calculate_area_drought(include_station_comparison=true), then review active-station area and station results. Use available-data means for provisional SPI and historical comparisons supplied by tools. Report coverage, calibration sample count, and the comparison basis. Missing days are not zero and partial accumulations are not extrapolated. Historical event lookup questions use research and web search. Ordinary rainfall rankings use the rainfall comparison calculation and its coverage.
 
 # Structured answer
 

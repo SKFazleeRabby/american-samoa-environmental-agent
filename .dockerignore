@@ -23,6 +23,8 @@
 !scripts/download_gap_data.py
 !scripts/gap_pipeline.py
 !scripts/noaa_awc.py
+!scripts/noaa_gml.py
+!scripts/fetch_noaa_weather.py
 !scripts/bootstrap_database.py
 !scripts/bootstrap_rag.py
 !scripts/rag.py
@@ -32,6 +34,7 @@
 !scripts/sql/003_dashboard_reads.sql
 !scripts/sql/004_explorer_pairs.sql
 !scripts/sql/005_partial_observations.sql
+!scripts/sql/006_available_daily.sql
 !src/
 !src/ai_drought_agent/
 !src/ai_drought_agent/__init__.py

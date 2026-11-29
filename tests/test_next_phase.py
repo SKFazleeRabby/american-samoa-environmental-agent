@@ -81,7 +81,8 @@ async def test_mcp_station_comparison_and_batch_samples_use_one_query(station_da
         })).data
         assert len(station_data) == 1
         assert result["most_rainfall_stations"] == ["Airport5101", "Toa Ridge Wrcc"]
-        assert result["rows"][1]["rainfall_mm"] is None
+        assert result["rows"][1]["rainfall_mm"] == 8
+        assert result['rows'][1]['day_coverage_pct'] == 50
         assert result["rows"][1]["missing_days"] == 1
         assert result["rows"][0]["rainfall_mm"] == 10
 

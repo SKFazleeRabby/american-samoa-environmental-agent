@@ -28,7 +28,7 @@ export function timestamp(value) {
 
 export const statusLabel = value => ({ incomplete_rainfall_data: 'Incomplete rainfall window',
   insufficient_history: 'Insufficient baseline history', gamma_fit_unavailable: 'SPI fit unavailable',
-  ok: 'Available', partial: 'Partial coverage', unavailable: 'Not available',
+  ok: 'Available', partial: 'Partial coverage', provisional: 'Provisional estimate', unavailable: 'Not available',
 })[value] || (value || 'Not available').replaceAll('_', ' ');
 
 export const categoryColor = category => ({ D0: '#c8b86d', D1: '#dfad48', D2: '#dc9550', D3: '#d47f7d', D4: '#a289bd', None: '#70b3a2' })[category] || '#91a6b8';

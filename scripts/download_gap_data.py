@@ -167,7 +167,7 @@ def source_rows(conn, stations, variables):
         FROM sources src JOIN stations s ON s.id=src.station_id
         JOIN variables v ON v.id=src.variable_id
         WHERE s.status='active' AND s.category='weather' AND src.is_active
-        AND src.source IN ('mesonet','noaa_awc') AND src.source_station_code IS NOT NULL
+        AND src.source IN ('mesonet','noaa_awc','noaa_gml') AND src.source_station_code IS NOT NULL
         AND src.source_variable_code IS NOT NULL ORDER BY s.code,v.code''').fetchall()
     return [r for r in rows if (not stations or r['station_code'] in stations)
             and (not variables or r['variable_code'] in variables)]

@@ -16,6 +16,7 @@ class StationOut(BaseModel):
     category: str
     status: str
     operator: str | None
+    analysis_excluded: bool = False
 
 
 class VariableOut(BaseModel):
@@ -35,7 +36,7 @@ class ReportMetadata(BaseModel):
     date_basis: str = "inclusive recorded local dates; completed days only"
     station_codes: list[str]
     scope: Literal["active_station_network", "selected_stations"]
-    aggregation: str = "descriptive rainfall: daily mean of available stations; SPI and historical comparisons require complete fixed-network coverage"
+    aggregation: str = "daily mean of available eligible stations; provisional SPI and historical comparisons use available-day means with coverage"
     generated_at: datetime
     baseline_start_year: int = 1991
     baseline_end_year: int = 2020
@@ -91,7 +92,7 @@ class RainfallOut(Coverage):
     points: list[RainfallPoint]
 
 
-class SPIResult(BaseModel):
+class SPIResult(Coverage):
     timescale_months: Literal[3, 6, 12]
     start_date: date
     end_date: date
@@ -102,12 +103,24 @@ class SPIResult(BaseModel):
     spi: FiniteFloat | None
     spi_usdm_category: str | None
     spi_usdm_description: str | None
+    observed_days: int = 0
+    expected_days: int = 0
+    day_coverage_pct: FiniteFloat = 0
+    analysis_mean_mm_per_day: FiniteFloat | None = None
+    baseline_year_coverage_pct: FiniteFloat = 0
+    baseline_mean_day_coverage_pct: FiniteFloat = 0
+    baseline_mean_station_coverage_pct: FiniteFloat = 0
+    provisional: bool = False
+    comparison_basis: str = 'complete_window_totals'
 
 
 class SPIReport(BaseModel):
     baseline_start_year: int
     baseline_end_year: int
     minimum_historical_windows: int
+    recommended_historical_windows: int = 30
+    method: str = 'complete_window_totals'
+    note: str = ''
     distribution: str
     results: list[SPIResult]
 
@@ -123,7 +136,8 @@ class DrySpell(BaseModel):
     spell_end_date: date | None
 
 
-class HistoricalComparison(BaseModel):
+class HistoricalComparison(Coverage):
+    status: str = 'unavailable'
     start_date: date
     end_date: date
     baseline_start_year: int
@@ -135,6 +149,17 @@ class HistoricalComparison(BaseModel):
     historical_mean_mm: FiniteFloat | None
     percent_of_normal: FiniteFloat | None
     percentile: FiniteFloat | None
+    observed_days: int = 0
+    expected_days: int = 0
+    day_coverage_pct: FiniteFloat = 0
+    analysis_mean_mm_per_day: FiniteFloat | None = None
+    historical_mean_mm_per_day: FiniteFloat | None = None
+    comparison_basis: str = 'complete_window_totals'
+    provisional: bool = False
+    baseline_year_coverage_pct: FiniteFloat = 0
+    baseline_mean_day_coverage_pct: FiniteFloat = 0
+    baseline_mean_station_coverage_pct: FiniteFloat = 0
+    note: str = ''
 
 
 class DroughtAssessment(BaseModel):
@@ -181,12 +206,16 @@ class DroughtOut(BaseModel):
     comparison: StationComparison
 
 
-class HistoricalWindow(BaseModel):
+class HistoricalWindow(Coverage):
     year: int
     start_date: date
     end_date: date
     rainfall_mm: FiniteFloat | None
     missing_days: int
+    analysis_mean_mm_per_day: FiniteFloat | None = None
+    observed_days: int = 0
+    expected_days: int = 0
+    day_coverage_pct: FiniteFloat = 0
 
 
 class HistoricalOut(BaseModel):

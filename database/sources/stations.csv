@@ -10,7 +10,7 @@ Aua,,USGS,73.2,-14.26755,-170.6606611,weather,inactive,
 Aunuu,,USGS,42.7,-14.28532778,-170.5534389,weather,inactive,
 Aunuu Uh,1319,UH,39.0,-14.28516111,-170.5535361,weather,active,mesonet
 Fagaitua,,USGS,48.8,-14.26727222,-170.61705,weather,inactive,
-Gml Smo,,NOAA,138.0,-14.2474,-170.5644,weather,active,
+Gml Smo,SMO,NOAA,138.0,-14.2474,-170.5644,weather,active,noaa_gml
 Iliili,,USGS,61.0,-14.34180556,-170.7469444,weather,inactive,
 Malaeimi,,USGS,45.7,-14.31166667,-170.7327778,weather,inactive,
 Maloata,,USGS,39.6,-14.30726944,-170.8126056,weather,inactive,

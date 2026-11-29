@@ -202,7 +202,8 @@ class ExplorerService:
                     "Exports include every matching supported record, including missing-value rows, independently of table pagination.",
                     "Daily sensor statistics can use partial fine-cadence samples; day availability does not certify complete intraday coverage.",
                     "Completeness is the stored sampling percentage. Partial rainfall is observed accumulation only, not an estimated full-day total; strict drought calculations exclude partial daily summaries.",
-                    "Airport NOAA rainfall uses the maximum reported 24-hour accumulation assigned to its Samoa report date, following the supplied acquisition method."],
+                    "Airport NOAA rainfall uses the maximum reported 24-hour accumulation assigned to its Samoa report date, following the supplied acquisition method.",
+                    "Airport relative humidity is derived from METAR temperature/dew point; daily sensor means weight each reporting hour equally. GML SMO uses 2-metre temperature and hourly UTC measurements aggregated to Samoa days. Neither source supplies soil moisture."],
                 "data": self.page(records), "chart_data": points, "stations": stations, "variables": variables}
 
     def export_records(self, selection):

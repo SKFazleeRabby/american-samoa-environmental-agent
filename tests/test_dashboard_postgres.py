@@ -45,6 +45,9 @@ def read_models(monkeypatch):
         partial_sql = Path('scripts/sql/005_partial_observations.sql').read_text()
         connection.exec_driver_sql(partial_sql)
         connection.exec_driver_sql(partial_sql)
+        available_sql = Path('scripts/sql/006_available_daily.sql').read_text()
+        connection.exec_driver_sql(available_sql)
+        connection.exec_driver_sql(available_sql)
     try:
         yield engine, factory
     finally:
@@ -83,6 +86,7 @@ def test_backfill_zero_and_live_insert_update_delete(read_models):
     assert repo.list_daily_station_codes('precipitation') == ['A']
     assert sorted(r['value'] for r in values()) == [0, 10]
     assert dashboard.latest_updates(['A'])[0]['latest_local_date'] == date(2025, 1, 2)
+
     # Fill a formerly invalid day, as ingestion does, without an explicit refresh.
     with engine.begin() as connection:
         connection.execute(text("UPDATE observations SET quality_flag='valid',value=3 WHERE local_date='2025-01-03'"))
@@ -126,3 +130,21 @@ def test_backfill_zero_and_live_insert_update_delete(read_models):
             connection.exec_driver_sql('DELETE FROM stations WHERE id=1')
     assert [r['value'] for r in values()] == [3]
     assert dashboard.latest_updates(['A'])[0]['latest_local_date'] == date(2025, 1, 2)
+
+
+def test_recorded_projection_keeps_partial_values_without_changing_gap_planning_projection(read_models):
+    engine, factory = read_models
+    with factory() as session:
+        session.add(Observation(station_id=1,variable_id=1,interval_seconds=86400,
+            observed_at=datetime(2025,1,4,12,tzinfo=UTC),local_date=date(2025,1,4),
+            value=2,completeness_pct=50,quality_flag='partial'))
+        session.commit()
+    rows = ObservationRepository().get_multi_station_daily_observations(['A'],'precipitation',date(2025,1,1),date(2025,1,4))
+    partial = next(row for row in rows if row['local_date']==date(2025,1,4))
+    assert partial['value']==2 and partial['completeness_pct']==50
+    with engine.begin() as connection:
+        assert connection.scalar(text("SELECT count(*) FROM dashboard_daily_observations WHERE local_date='2025-01-04'")) == 0
+        assert connection.scalar(text("SELECT count(*) FROM dashboard_recorded_daily_observations WHERE local_date='2025-01-04'")) == 1
+        connection.exec_driver_sql(Path('scripts/sql/006_available_daily.sql').read_text())
+        connection.exec_driver_sql("UPDATE observations SET quality_flag='missing',value=NULL WHERE local_date='2025-01-04'")
+        assert connection.scalar(text("SELECT count(*) FROM dashboard_recorded_daily_observations WHERE local_date='2025-01-04'")) == 0

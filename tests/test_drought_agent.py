@@ -1,5 +1,6 @@
 from datetime import UTC, date, datetime, timedelta
 from io import BytesIO
+from math import isfinite
 from types import SimpleNamespace
 from urllib.parse import parse_qs, urlsplit
 
@@ -81,7 +82,7 @@ async def test_station_drought_tools_use_dated_daily_rainfall(monkeypatch):
         )).data["results"]
         assert [r["timescale_months"] for r in results] == [3, 6, 12]
         assert [r["start_date"] for r in results] == ["2025-09-01", "2025-06-01", "2024-12-01"]
-        assert [r["status"] for r in results] == ["ok", "ok", "ok"]
+        assert [r["status"] for r in results] == ["provisional", "provisional", "provisional"]
         assert [r["spi_usdm_category"] for r in results] == ["D4", "D4", "D4"]
         assert results[0]["rainfall_mm"] == pytest.approx(18.2)
         assert results[1]["historical_windows"] == 30
@@ -101,7 +102,7 @@ async def test_station_drought_tools_use_dated_daily_rainfall(monkeypatch):
         assert comparison["historical_windows"] == 30
         assert comparison["observed_rainfall_mm"] == pytest.approx(5.6)
         assert comparison["historical_mean_mm"] == pytest.approx(86.2266666667)
-        assert comparison["percent_of_normal"] == pytest.approx(6.4945105922)
+        assert comparison["percent_of_normal"] == pytest.approx(100 * 0.2 / 3.05)
         assert comparison["percentile"] == 0.0
 
         del daily[date(2000, 9, 1)]
@@ -109,12 +110,12 @@ async def test_station_drought_tools_use_dated_daily_rainfall(monkeypatch):
         incomplete = (await client.call_tool(
             "calculate_spi", {"station_code": "NSTU", "ending_month": "2025-11"},
         )).data["results"]
-        assert incomplete[0]["historical_windows"] == 29
-        assert incomplete[0]["status"] == "insufficient_history"
-        assert incomplete[0]["spi"] is None
-        assert incomplete[2]["status"] == "incomplete_rainfall_data"
+        assert incomplete[0]["historical_windows"] == 30
+        assert incomplete[0]["status"] == "provisional"
+        assert isfinite(incomplete[0]['spi'])
+        assert incomplete[2]["status"] == "provisional"
         assert incomplete[2]["missing_days"] == 1
-        assert incomplete[2]["spi"] is None
+        assert isfinite(incomplete[2]['spi'])
 
 
 def test_spi_zero_probability_and_usdm_thresholds():
@@ -185,11 +186,11 @@ async def test_area_drought_uses_fixed_station_average_for_reporting_and_baselin
         assert gap["spi"]["ending_month"] == "2025-11"
         assert gap["dry_spell"]["missing_days"] == 1
         assert gap["dry_spell"]["longest_confirmed_run_days"] == 4
-        assert gap["historical_comparison"]["observed_rainfall_mm"] is None
-        assert gap["historical_comparison"]["percentile"] is None
-        assert gap["station_comparison"]["rows"][1]["rainfall_mm"] is None
-        assert gap["station_comparison"]["rows"][1]["rainfall_percentile"] is None
-        assert gap["station_comparison"]["station_extremes"]["rainfall_percentile"]["station_codes"] == [codes[0]]
+        assert gap["historical_comparison"]["observed_rainfall_mm"] == pytest.approx(3)
+        assert gap["historical_comparison"]["percentile"] == 0
+        assert gap["station_comparison"]["rows"][1]["rainfall_mm"] == pytest.approx(4.2)
+        assert gap["station_comparison"]["rows"][1]["rainfall_percentile"] == 0
+        assert gap["station_comparison"]["station_extremes"]["rainfall_percentile"]["station_codes"] == codes
         assert gap["station_comparison"]["station_extremes"]["longest_confirmed_dry_spell_days"] == {
             "value": 8, "station_codes": [codes[0]],
         }

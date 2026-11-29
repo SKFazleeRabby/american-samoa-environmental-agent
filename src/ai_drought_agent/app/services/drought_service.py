@@ -44,6 +44,22 @@ def _month_end(year: int, month: int) -> date:
 
 
 class DroughtService:
+    def __init__(self, *, available_data=False):
+        self.available_data = available_data
+
+    def window_stats(self, daily_mm, start, end):
+        values = [daily_mm[day] for day in _days(start, end) if day in daily_mm]
+        expected = (end - start).days + 1
+        return dict(observed_days=len(values), expected_days=expected,
+            day_coverage_pct=100 * len(values) / expected,
+            analysis_mean_mm_per_day=mean(values) if values else None)
+
+    def analysis_total(self, daily_mm, start, end):
+        if not self.available_data:
+            return self._rainfall_total(daily_mm, start, end)
+        values = [daily_mm[day] for day in _days(start, end) if day in daily_mm]
+        return (fsum(values) if values else None), (end-start).days + 1 - len(values)
+
     def percent_of_normal(self, observed: float, normal: float) -> float | None:
         return None if normal == 0 else (observed / normal) * 100.0
 
@@ -90,6 +106,9 @@ class DroughtService:
 
     def average_daily_rainfall(self, daily_by_station: dict[str, dict[date, float]]) -> dict[date, float]:
         """Give each station equal weight on days with complete coverage for the group."""
+        if self.available_data:
+            days = set().union(*(series.keys() for series in daily_by_station.values()))
+            return {day: mean(series[day] for series in daily_by_station.values() if day in series) for day in days}
         series_by_station = daily_by_station.values()
         shortest = min(series_by_station, key=len, default={})
         return {
@@ -165,11 +184,15 @@ class DroughtService:
     def historical_comparison(self, daily_mm: dict[date, float], start: date, end: date) -> dict:
         windows = self.historical_rainfall_windows(daily_mm, start, end)
         calendar_months = start.day == 1 and end == _month_end(end.year, end.month)
-        observed, missing_days = self._rainfall_total(daily_mm, start, end)
+        observed, missing_days = self.analysis_total(daily_mm, start, end)
         totals = [window["rainfall_mm"] for window in windows if window["rainfall_mm"] is not None]
 
+        stats = self.window_stats(daily_mm, start, end)
+        scores = [w['analysis_mean_mm_per_day'] for w in windows if w.get('analysis_mean_mm_per_day') is not None] if self.available_data else totals
+        score = stats['analysis_mean_mm_per_day'] if self.available_data else observed
         normal = mean(totals) if totals else None
-        percentile = self.percentile(totals, observed) if observed is not None and totals else None
+        normal_score = mean(scores) if scores else None
+        percentile = self.percentile(scores, score) if score is not None and scores else None
         AnalysisValidator.validate_drought_metrics(rainfall_mm=observed, percentile=percentile)
         return {
             "start_date": start,
@@ -182,9 +205,14 @@ class DroughtService:
             "observed_rainfall_mm": observed,
             "historical_mean_mm": normal,
             "percent_of_normal": (
-                self.percent_of_normal(observed, normal) if observed is not None and normal is not None else None
+                self.percent_of_normal(score, normal_score) if score is not None and normal_score is not None else None
             ),
             "percentile": percentile,
+            **(dict(**stats, comparison_basis='mean_available_daily_rainfall',
+                historical_mean_mm_per_day=normal_score, provisional=True, status='provisional',
+                baseline_year_coverage_pct=100 * len(scores) / (BASELINE_END_YEAR-BASELINE_START_YEAR+1),
+                baseline_mean_day_coverage_pct=mean(w['day_coverage_pct'] for w in windows if w['rainfall_mm'] is not None) if scores else 0.,
+                note='Available-day means are compared to available matched historical means; partial samples and changing station membership can bias results.') if self.available_data else {}),
         }
 
     def historical_rainfall_windows(self, daily_mm: dict[date, float], start: date, end: date) -> list[dict]:
@@ -202,9 +230,10 @@ class DroughtService:
                     continue
                 historical_end = end.replace(year=year)
                 historical_start = historical_end - duration
-            total, missing = self._rainfall_total(daily_mm, historical_start, historical_end)
+            total, missing = self.analysis_total(daily_mm, historical_start, historical_end)
             windows.append({"year": year, "start_date": historical_start, "end_date": historical_end,
-                            "rainfall_mm": total, "missing_days": missing})
+                            "rainfall_mm": total, "missing_days": missing,
+                            **(self.window_stats(daily_mm, historical_start, historical_end) if self.available_data else {})})
         return windows
 
     def spi_report(self, daily_mm: dict[date, float], ending_month: date) -> dict:
@@ -212,14 +241,18 @@ class DroughtService:
         results = []
         for months in SPI_TIMESCALES:
             start = _month_start(end, months)
-            observed, missing_days = self._rainfall_total(daily_mm, start, end)
+            observed, missing_days = self.analysis_total(daily_mm, start, end)
             AnalysisValidator.validate_drought_metrics(rainfall_mm=observed)
             historical = []
+            historical_coverage = []
             for year in range(BASELINE_START_YEAR, BASELINE_END_YEAR + 1):
                 historical_end = _month_end(year, end.month)
-                total, _ = self._rainfall_total(daily_mm, _month_start(historical_end, months), historical_end)
+                historical_start = _month_start(historical_end, months)
+                total, _ = self.analysis_total(daily_mm, historical_start, historical_end)
                 if total is not None:
-                    historical.append(total)
+                    stats = self.window_stats(daily_mm, historical_start, historical_end)
+                    historical.append(stats['analysis_mean_mm_per_day'] if self.available_data else total)
+                    historical_coverage.append(stats['day_coverage_pct'])
 
             result = {
                 "timescale_months": months,
@@ -232,25 +265,35 @@ class DroughtService:
                 "spi": None,
                 "spi_usdm_category": None,
                 "spi_usdm_description": None,
+                **(dict(**self.window_stats(daily_mm, start, end), provisional=True,
+                    comparison_basis='mean_available_daily_rainfall',
+                    baseline_year_coverage_pct=100 * len(historical) / (BASELINE_END_YEAR-BASELINE_START_YEAR+1),
+                    baseline_mean_day_coverage_pct=mean(historical_coverage) if historical_coverage else 0.) if self.available_data else {}),
             }
             if observed is None:
                 result["status"] = "incomplete_rainfall_data"
-            elif len(historical) < MIN_SPI_WINDOWS:
+            elif len(historical) < (2 if self.available_data else MIN_SPI_WINDOWS):
                 result["status"] = "insufficient_history"
             else:
-                spi = self._gamma_spi(observed, historical)
+                current = self.window_stats(daily_mm, start, end)['analysis_mean_mm_per_day'] if self.available_data else observed
+                spi = self._gamma_spi(current, historical)
                 if spi is None:
                     result["status"] = "gamma_fit_unavailable"
                 else:
                     AnalysisValidator.validate_drought_metrics(spi=spi)
                     category, description = self._spi_category(spi)
                     result.update(spi=spi, spi_usdm_category=category, spi_usdm_description=description)
+                    if self.available_data:
+                        result['status'] = 'provisional'
             results.append(result)
 
         return {
             "baseline_start_year": BASELINE_START_YEAR,
             "baseline_end_year": BASELINE_END_YEAR,
-            "minimum_historical_windows": MIN_SPI_WINDOWS,
+            "minimum_historical_windows": 2 if self.available_data else MIN_SPI_WINDOWS,
+            "recommended_historical_windows": MIN_SPI_WINDOWS,
+            "method": 'available_daily_means' if self.available_data else 'complete_window_totals',
+            "note": 'Available-data SPI is provisional, not a standard complete-record SPI. At least two distinct positive historical samples are needed for a gamma fit; 30 reference years remain recommended.' if self.available_data else '',
             "distribution": "two_parameter_gamma_with_zero_adjustment",
             "results": results,
         }

@@ -53,15 +53,17 @@ export function TrendChart({ points = [] }) {
 }
 
 export function PercentileChart({ historical }) {
-  const entries = [...(historical?.windows || []).map(w => ({ label: String(w.year), value: w.rainfall_mm })), { label: 'Current', value: historical?.comparison.observed_rainfall_mm }];
-  if (!entries.some(p => isNumber(p.value))) return <Empty>No complete current or matched historical rainfall windows.</Empty>;
+  const daily = historical?.comparison.comparison_basis === 'mean_available_daily_rainfall';
+  const unit = daily ? 'mm/day' : 'mm';
+  const entries = [...(historical?.windows || []).map(w => ({ label: String(w.year), value: daily ? w.analysis_mean_mm_per_day : w.rainfall_mm })), { label: 'Current', value: daily ? historical?.comparison.analysis_mean_mm_per_day : historical?.comparison.observed_rainfall_mm }];
+  if (!entries.some(p => isNumber(p.value))) return <Empty>No current or matched historical rainfall observations.</Empty>;
   const max = Math.max(1, ...entries.map(e => e.value).filter(isNumber)) * 1.15;
   const step = 355 / entries.length, barWidth = Math.max(3, step * .65);
-  return <svg viewBox="0 0 410 160" role="img" aria-label="Matched baseline rainfall windows and current total; missing years are marked as gaps">
+  return <svg viewBox="0 0 410 160" role="img" aria-label={`Matched baseline rainfall and current available-data ${daily ? 'daily mean' : 'total'}; missing years are gaps`}>
     <Grid width={355} height={110} max={max} />
     {entries.map((entry, i) => {
       const x = 35 + i * step;
-      return <g key={entry.label}><title>{entry.label}: {isNumber(entry.value) ? `${number(entry.value)} mm` : 'missing data'}</title>
+      return <g key={entry.label}><title>{entry.label}: {isNumber(entry.value) ? `${number(entry.value)} ${unit}` : 'missing data'}</title>
         {isNumber(entry.value) ? <rect x={x} y={122 - entry.value / max * 110} width={barWidth} height={entry.value / max * 110} fill={i === entries.length - 1 ? '#2698aa' : '#bbccd2'} rx="1" />
           : <line x1={x} x2={x + barWidth} y1="123" y2="123" stroke="#d2dbe3" strokeWidth="2" />}
         {(i % 5 === 0 || i === entries.length - 1) && <text x={x} y="145" textAnchor={i === entries.length - 1 ? 'end' : 'start'}>{entry.label}</text>}

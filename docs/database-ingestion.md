@@ -55,7 +55,7 @@ truncate, so Explorer discovery does not scan every historical chunk per request
 | --- | --- | --- |
 | `db` | Upstream PostgreSQL 17 + TimescaleDB image | Stays running; persistent database volume |
 | `ingest` | Create/migrate tables and import historical CSVs | Runs once after database health succeeds |
-| `gap-fill` | Download HCDP and Airport NOAA days, retaining partial readings and completeness | Runs once after a successful import |
+| `gap-fill` | Download HCDP, GML SMO, and Airport NOAA days, retaining partial readings and completeness | Runs once after a successful import |
 | `rag-init` | Embed/index complete reference PDFs when `RAG_ENABLED=true` | Runs after a successful import; skips unchanged active documents |
 | `mcp` | Agent data and visualization tools on the internal network | Starts after RAG initialization; health checked |
 | `api` | Dashboard, explorer and AI chat HTTP endpoints | Starts after MCP health succeeds; host port `API_PORT` (8000 by default) |
@@ -265,7 +265,9 @@ their data; they are no longer mapped or used by the application.
   from availability, latest timestamps and sample/aggregate counts.
 - HCDP downloads select active weather stations with usable Mesonet source IDs.
   Airport5101 rainfall additionally uses NOAA AWC station NSTU, following the
-  supplied R acquisition script. Other unmapped sources are skipped. Stream data
+  supplied R acquisition script; temperature and derived relative humidity use
+  METAR hourly means. Gml Smo uses NOAA's annual hourly files for measured
+  temperature at 2 m, relative humidity, and rainfall. Other unmapped sources are skipped. Stream data
   has no API mapping and is imported from CSV only.
 - Within the requested range, gaps are days without a finite, non-invalid daily
   observation for each mapped station and variable. Default runs update forward;
@@ -315,8 +317,21 @@ date, converts inches to millimetres with ×25.4, and rounds to two decimals.
 Completeness is 100% when a summary exists and 0% otherwise, following the R
 script's binary indicator. This is a reported rolling 24-hour rainfall summary;
 it is not reconstructed calendar-day rainfall. Only rainfall is defined by that
-script. The public NOAA endpoint retains 30 days; older requested ranges are
+script. Separate METAR processing supplies temperature and derived RH, with
+reporting hours /24 ×100 completeness; no Airport soil moisture is supplied.
+The public AWC endpoint retains 30 days; older requested ranges are
 reported as unavailable and require an archive source.
+
+For GML SMO historical ranges and yesterday, use the new
+[NOAA date-range downloader](noaa-weather-downloads.md). Annual files are fetched
+once per UTC year, cleaned using NOAA's sentinels, and aggregated to Samoa days.
+The latest annual file may lag the requested date; unpublished days stay missing.
+
+Migration `006_available_daily.sql` adds a separate indexed recorded-daily
+projection, including partial observations and their quality/percentages, for
+available-data analysis. It leaves the complete-day projection used by gap
+planning intact. [Analysis exclusions and provisional history/SPI methods](analysis-policy.md)
+are configured independently of ingestion and Explorer access.
 
 Explorer and its CSV export expose `completeness_pct` and partial status.
 Migration `005_partial_observations.sql`, applied automatically during schema

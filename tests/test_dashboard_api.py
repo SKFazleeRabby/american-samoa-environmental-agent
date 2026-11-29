@@ -103,7 +103,7 @@ def test_overview_reports_partial_sensor_coverage_and_actual_units(api_db):
     assert metrics["drought_classification"]["value"] is None
 
 
-def test_partial_rainfall_is_reported_without_changing_scientific_indicators(api_db):
+def test_partial_rainfall_enters_available_analysis_but_not_confirmed_dry_spells(api_db):
     client, factory, _ = api_db
     before = client.get('/api/v1/dashboard/drought', params=PARAMS).json()
     with factory() as session:
@@ -124,9 +124,10 @@ def test_partial_rainfall_is_reported_without_changing_scientific_indicators(api
     assert b['rainfall_mm'] == 39 and b['observed_days'] == 3 and b['missing_days'] == 0
     assert b['sampling_completeness_pct'] == pytest.approx(250 / 3)
     assert b['status'] == 'partial'
-    # Available accumulations cannot turn incomplete scientific inputs into full totals.
-    assert report['drought']['area'] == before['area']
-    assert report['drought']['comparison'] == before['comparison']
+    assert report['drought']['area']['historical_comparison']['observed_rainfall_mm'] == 27
+    assert report['drought']['area']['historical_comparison']['record_coverage_pct'] == 100
+    assert report['drought']['area']['historical_comparison']['provisional'] is True
+    assert report['drought']['area']['dry_spell'] == before['area']['dry_spell']
     week = report['weekly']['weeks'][-1]
     assert week['rainfall_mm'] == 27 and week['below_reference'] is None
     assert week['record_coverage_pct'] == pytest.approx(100 * 6 / 14)
@@ -144,6 +145,35 @@ def test_no_readings_stay_null_and_measured_zero_stays_visible(api_db):
     assert zero['sampling_completeness_pct'] is None
 
 
+def test_excluded_active_station_stays_in_explorer_but_not_dashboard_or_ai_repositories(api_db, monkeypatch):
+    from ai_drought_agent.app.config.settings import settings
+    from ai_drought_agent.app.database.repositories.observation_repository import ObservationRepository
+    from ai_drought_agent.app.database.repositories.analytics_query_repository import AnalyticsQueryRepository
+    from ai_drought_agent.app.database.repositories.station_repository import StationRepository
+    client, factory, _ = api_db
+    monkeypatch.setattr(settings, 'analysis_excluded_stations', 'Gml Smo')
+    with factory() as session:
+        session.add(Station(id=5,code='Gml Smo',name='Gml Smo',status='active',category='weather',timezone='Pacific/Pago_Pago'))
+        session.add(Observation(station_id=5,variable_id=1,interval_seconds=86400,
+            local_date=date(2025,1,1),observed_at=datetime(2025,1,1,12,tzinfo=UTC),value=9999))
+        session.commit()
+    report = client.get('/api/v1/dashboard',params=PARAMS).json()
+    assert report['metadata']['station_codes'] == ['A','B']
+    assert client.get('/api/v1/dashboard',params={**PARAMS,'station_codes':'Gml Smo'}).status_code == 422
+    catalog = client.get('/api/v1/stations').json()
+    gml = next(r for r in catalog if r['code']=='Gml Smo')
+    assert gml['status']=='active' and gml['analysis_excluded'] is True
+    explorer = client.post('/api/v1/explorer/records',json={**PARAMS,'station_codes':['Gml Smo'],
+        'variable_codes':['precipitation'],'resolution':'daily'}).json()
+    assert explorer['rows'][0]['value'] == 9999
+    assert 'Gml Smo' not in [s.code for s in StationRepository(analysis=True).get_all()]
+    with pytest.raises(ValueError,match='excluded'):
+        ObservationRepository().get_latest('Gml Smo','precipitation')
+    assert AnalyticsQueryRepository().aggregate(['Gml Smo'],'precipitation',datetime(2025,1,1),datetime(2025,1,4)) == []
+    monkeypatch.setattr(settings,'analysis_excluded_stations','')
+    assert 'Gml Smo' in client.get('/api/v1/dashboard',params=PARAMS).json()['metadata']['station_codes']
+
+
 def test_spi_scales_historical_windows_and_rankings_use_existing_services(api_db):
     client, _, _ = api_db
     response = client.get("/api/v1/dashboard/drought", params=PARAMS)
@@ -158,7 +188,8 @@ def test_spi_scales_historical_windows_and_rankings_use_existing_services(api_db
     assert history["comparison"]["historical_windows"] == 1
     assert history["windows"][0]["rainfall_mm"] == 90
     assert history["windows"][1]["rainfall_mm"] is None
-    assert history["comparison"]["percentile"] is None
+    assert history["comparison"]["percentile"] == 0
+    assert history['comparison']['provisional'] is True
 
 
 def test_combined_endpoint_shares_one_historical_rainfall_query(api_db):
@@ -178,7 +209,7 @@ def test_combined_endpoint_shares_one_historical_rainfall_query(api_db):
     assert report["data_status"]["updates"]
     rainfall_queries = [s for s in statements if "observations.interval_seconds =" in s and "observations.local_date BETWEEN" in s]
     assert len(rainfall_queries) == 2  # One strict baseline query and one bounded descriptive query.
-    assert sum('observations.observed_at >=' in sql for sql in rainfall_queries) == 1
+    assert sum('observations.observed_at >=' in sql for sql in rainfall_queries) == 2
 
 
 def test_station_selection_is_active_only_and_case_insensitive(api_db):

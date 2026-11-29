@@ -20,3 +20,9 @@ def timestamp_envelope(start, end):
     lower = datetime.combine(start, time.min, UTC) - timedelta(days=1)
     upper = datetime.combine(end, time.min, UTC) + timedelta(days=2)
     return Observation.observed_at >= lower, Observation.observed_at < upper
+
+
+def has_available_read_models(session):
+    return session.bind.dialect.name == 'postgresql' and session.scalar(text(
+        "SELECT to_regclass('dashboard_recorded_daily_observations') IS NOT NULL"
+    ))

@@ -19,6 +19,7 @@ from ai_drought_agent.app.database.repositories.observation_repository import Ob
 from ai_drought_agent.app.database.repositories.station_repository import StationRepository
 from ai_drought_agent.app.database.repositories.variable_repository import VariableRepository
 from ai_drought_agent.app.services.drought_service import DroughtService
+from ai_drought_agent.app.config.station_policy import analysis_allowed, excluded_station_codes
 
 
 TIMEZONE = "Pacific/Pago_Pago"
@@ -73,7 +74,7 @@ def days_between(start, end):
 def station_data(station):
     return {key: getattr(station, key) for key in (
         "code", "name", "latitude", "longitude", "elevation_m", "timezone", "category", "status", "operator",
-    )}
+    )} | {'analysis_excluded': not analysis_allowed(station.code)}
 
 
 class DashboardService:
@@ -112,10 +113,12 @@ class DashboardService:
             selected = {known[code.strip().casefold()].code: known[code.strip().casefold()] for code in window.codes}
             if any(s.status != "active" for s in selected.values()):
                 raise ValueError("Inactive stations cannot enter dashboard drought indicators or their baselines.")
+            if any(not analysis_allowed(s.code) for s in selected.values()):
+                raise ValueError('Selected station is excluded by ANALYSIS_EXCLUDED_STATIONS; use Data Explorer for its observations.')
         else:
             rainfall = set(self.cached_input(('eligible_daily', 'precipitation'),
                 lambda: self.observations.list_daily_station_codes("precipitation")))
-            selected = {s.code: s for s in known.values() if s.status == "active" and s.code in rainfall}
+            selected = {s.code: s for s in known.values() if s.status == "active" and s.code in rainfall and analysis_allowed(s.code)}
         if not selected:
             raise ValueError("No active stations with stored daily rainfall are available.")
         if len(selected) > 50:
@@ -127,7 +130,7 @@ class DashboardSnapshot:
     """Request-scoped cached inputs; the combined endpoint does not repeat rainfall queries."""
     def __init__(self, service, window, stations):
         self.service, self.window, self.stations = service, window, stations
-        self.drought_service = DroughtService()
+        self.drought_service = DroughtService(available_data=True)
         self.codes = [s.code for s in stations]
         self.days = (window.end - window.start).days + 1
         self.month = window.spi_month
@@ -141,7 +144,9 @@ class DashboardSnapshot:
                 "SPI-based USDM equivalents are indicators, not official drought designations.",
                 "Descriptive rainfall includes available partial accumulations. Missing, invalid, non-finite, and conflicting readings are not filled with zero or extrapolated.",
                 "Record coverage is recorded station-days / selected station-days. Sampling completeness averages stored percentages across the same denominator, counting absent station-days as 0%; any unknown recorded percentage makes sampling completeness unknown.",
-                "SPI, historical comparisons, and drought rankings continue to require qualifying complete inputs; reporting-station averages are not substituted into those calculations.",
+                "SPI and historical comparisons use available daily station means, including partial readings. Contributor sets may change by day and year. Results are provisional; coverage and baseline counts must accompany interpretation.",
+                'Stations excluded from analysis (still available in Explorer): ' + (', '.join(sorted(excluded_station_codes())) or 'none') + '.',
+                "Airport temperature is from METAR; its relative humidity is derived from temperature and dew point. Hourly sensor completeness differs from the binary availability indicator on Airport 24-hour rainfall reports. Soil moisture is not supplied by METAR.",
             ],
         }
         if service.cache_seconds:
@@ -156,9 +161,10 @@ class DashboardSnapshot:
         return self._rainfall_inputs(start, end)
 
     def _rainfall_inputs(self, start, end):
-        return self.service.cached_input(('rainfall', tuple(self.codes), start, end),
-            lambda: self.drought_service.rainfall_by_station(
-                self.service.observations.get_multi_station_daily_observations(self.codes, "precipitation", start, end), self.codes))
+        rows = self.service.cached_input(('rainfall_rows', tuple(self.codes), start, end),
+            lambda: self.service.observations.get_multi_station_daily_observations(self.codes, 'precipitation', start, end))
+        self.rain_rows = rows
+        return self.drought_service.rainfall_by_station(rows, self.codes)
 
     @cached_property
     def current(self):
@@ -172,9 +178,15 @@ class DashboardSnapshot:
         return self.drought_service.average_daily_rainfall(self.rain_by_station)
 
     @cached_property
+    def qualifying_by_station(self):
+        self.rain_by_station  # Load the indexed daily inputs first.
+        return self.drought_service.rainfall_by_station(
+            [r for r in self.rain_rows if r.get('quality_flag') != 'partial'], self.codes)
+
+    @cached_property
     def recorded_rainfall(self):
-        # Descriptive totals may include partial readings. Scientific drought
-        # calculations continue to use rain_by_station and its strict projection.
+        # Descriptive totals may include partial readings. Historical analysis
+        # uses the separate indexed recorded-daily projection, including partials.
         start = min(self.window.start, self.window.end - timedelta(days=363))
         rows = self.service.cached_input(('recorded_rainfall', tuple(self.codes), start, self.window.end),
             lambda: self.service.dashboard.recorded_rainfall(self.codes, start, self.window.end))
@@ -212,12 +224,20 @@ class DashboardSnapshot:
 
     @cached_property
     def drought(self):
-        def assess(series):
-            return {"spi": self.drought_service.spi_report(series, self.month),
-                    "dry_spell": self.drought_service.longest_dry_spell(series, self.window.start, self.window.end, self.window.threshold_mm),
+        def assess(series, codes, confirmed_series):
+            report = {"spi": self.drought_service.spi_report(series, self.month),
+                    "dry_spell": self.drought_service.longest_dry_spell(confirmed_series, self.window.start, self.window.end, self.window.threshold_mm),
                     "historical_comparison": self.drought_service.historical_comparison(series, self.window.start, self.window.end)}
-        area = assess(self.area)  # Area first, then station-wide assessments and comparison.
-        stations = [{"station_code": code, **assess(self.rain_by_station[code])} for code in self.codes]
+            for result in [*report['spi']['results'], report['historical_comparison']]:
+                start, end = result['start_date'], result['end_date']
+                result.update(self.analysis_coverage(start, end, codes))
+                baseline = self.drought_service.historical_rainfall_windows(series, start, end)
+                spatial = [self.analysis_coverage(row['start_date'], row['end_date'], codes)['record_coverage_pct']
+                    for row in baseline if row['rainfall_mm'] is not None]
+                result['baseline_mean_station_coverage_pct'] = mean(spatial) if spatial else 0.
+            return report
+        area = assess(self.area, self.codes, DroughtService().average_daily_rainfall(self.qualifying_by_station))
+        stations = [{"station_code": code, **assess(self.rain_by_station[code], [code], self.qualifying_by_station[code])} for code in self.codes]
         return {"metadata": self.metadata, "ending_month": self.month.isoformat()[:7], "area": area,
                 "stations": stations, "comparison": self.drought_service.compare_station_reports(stations)}
 
@@ -251,9 +271,43 @@ class DashboardSnapshot:
 
     @cached_property
     def historical(self):
+        comparison = self.drought_service.historical_comparison(self.area, self.window.start, self.window.end)
+        comparison.update(self.analysis_coverage(self.window.start, self.window.end, self.codes))
+        windows = self.drought_service.historical_rainfall_windows(self.area, self.window.start, self.window.end)
+        for row in windows:
+            row.update(self.analysis_coverage(row['start_date'], row['end_date'], self.codes))
+            row['status'] = 'ok' if row['record_coverage_pct'] == 100 and row['sampling_completeness_pct'] == 100 else 'partial' if row['observed_station_days'] else 'unavailable'
+        spatial = [row['record_coverage_pct'] for row in windows if row['rainfall_mm'] is not None]
+        comparison['baseline_mean_station_coverage_pct'] = mean(spatial) if spatial else 0.
         return {"metadata": self.metadata,
-                "comparison": self.drought_service.historical_comparison(self.area, self.window.start, self.window.end),
-                "windows": self.drought_service.historical_rainfall_windows(self.area, self.window.start, self.window.end)}
+                "comparison": comparison, "windows": windows}
+
+    @cached_property
+    def analysis_daily_rows(self):
+        grouped = {}
+        for row in self.rain_rows:
+            code, day = row['station_code'], row['local_date']
+            if day in self.rain_by_station[code]:
+                grouped.setdefault((code, day), []).append(row)
+        result = {}
+        for key, rows in grouped.items():
+            percentages = [row.get('completeness_pct') for row in rows]
+            result[key] = dict(completeness_pct=min(percentages) if all(p is not None for p in percentages) else None,
+                partial=any(row.get('quality_flag') == 'partial' for row in rows))
+        return result
+
+    def analysis_coverage(self, start, end, codes):
+        days = list(days_between(start, end))
+        daily = {key: self.analysis_daily_rows[key] for code in codes for day in days
+            if (key := (code, day)) in self.analysis_daily_rows}
+        expected = ((end-start).days+1) * len(codes)
+        unknown = sum(r.get('completeness_pct') is None for r in daily.values())
+        partial_days = sum(any((code, day) not in daily or daily[(code, day)]['partial'] or
+            daily[(code, day)]['completeness_pct'] != 100 for code in codes) for day in days)
+        return dict(observed_station_days=len(daily), expected_station_days=expected,
+            record_coverage_pct=100 * len(daily) / expected if expected else 0.,
+            sampling_completeness_pct=None if unknown else fsum(r.get('completeness_pct', 0) for r in daily.values()) / expected if expected else 0.,
+            unknown_completeness_days=unknown, partial_days=partial_days)
 
     def weekly(self, weeks=8, reference_mm=25.):
         rows = []
@@ -273,7 +327,7 @@ class DashboardSnapshot:
     def station_summary(self):
         rows = []
         for station in self.stations:
-            dry = self.drought_service.longest_dry_spell(self.rain_by_station[station.code], self.window.start, self.window.end, self.window.threshold_mm)
+            dry = self.drought_service.longest_dry_spell(self.qualifying_by_station[station.code], self.window.start, self.window.end, self.window.threshold_mm)
             readings = [self.recorded_rainfall[(station.code, day)]['value']
                 for day in days_between(self.window.start, self.window.end) if (station.code, day) in self.recorded_rainfall]
             coverage = self.coverage(self.window.start, self.window.end, [station.code])
@@ -358,7 +412,7 @@ class DashboardSnapshot:
         insights = []
         if self.rainfall['status'] != 'ok':
             insights.append({"code": "rainfall_gaps", "severity": "info", "title": "Rainfall coverage is incomplete",
-                             "message": "Reported rainfall uses available readings, including partial accumulations. Check record coverage and sampling completeness; totals are not estimates of missing rainfall. SPI and rankings retain strict coverage requirements.",
+                             "message": "Reported rainfall uses available readings, including partial accumulations. Check record coverage and sampling completeness; totals are not estimates of missing rainfall. SPI and historical percentiles use provisional available-day means; confirmed dry spells retain qualifying observations.",
                              "metric": "record_coverage_pct", "value": self.rainfall['record_coverage_pct']})
         percentile = self.historical["comparison"]["percentile"]
         if percentile is not None and percentile <= 20:

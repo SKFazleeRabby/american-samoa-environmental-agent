@@ -6,7 +6,7 @@ from ai_drought_agent.app.services.observation_preview import observation_previe
 from ai_drought_agent.app.services.station_analysis_service import StationAnalysisService
 
 
-stations = StationRepository()
+stations = StationRepository(analysis=True)
 variables = VariableRepository()
 observations = ObservationRepository()
 
@@ -71,7 +71,9 @@ def station_resolver(station_code: str) -> str:
         "aunuu": "Aunuu Uh",
         "afono": "Afono Uh",
         "poloa": "Poloa Uh",
-        "vaipito": "Vaipito Uh"
+        "vaipito": "Vaipito Uh",
+        "smo": "Gml Smo",
+        "gml smo": "Gml Smo"
     }
 
     code = station_code.strip().lower()
