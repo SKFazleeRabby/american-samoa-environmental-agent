@@ -20,7 +20,7 @@ class ModelFactory:
         provider = settings.model_provider.lower()
         options = {}
         clients = _async_clients.get()
-        if clients is not None and provider in {"jetstream", "openai"}:
+        if clients is not None and provider in {"jetstream", "openai", "ollama"}:
             client = DefaultAsyncHttpxClient()
             clients.append(client)
             options["http_async_client"] = client
@@ -31,6 +31,16 @@ class ModelFactory:
                 model_provider="openai",
                 api_key=settings.jetstream_api.get_secret_value(),
                 base_url=settings.jetstream_base_url,
+                **options,
+            )
+
+        if provider == "ollama":
+            # Ollama exposes an OpenAI-compatible API, including tools and schemas.
+            return init_chat_model(
+                model=model_name,
+                model_provider="openai",
+                api_key="ollama",
+                base_url=settings.ollama_base_url,
                 **options,
             )
 

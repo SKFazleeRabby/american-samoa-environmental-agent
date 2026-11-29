@@ -44,6 +44,7 @@ x-agent-environment: &agent-environment
   <<: *database-environment
   JETSTREAM_API: ${JETSTREAM_API:-}
   JETSTREAM_BASE_URL: ${JETSTREAM_BASE_URL:-https://llm.jetstream-cloud.org/api/}
+  OLLAMA_BASE_URL: ${OLLAMA_DOCKER_BASE_URL:-http://host.docker.internal:11434/v1}
   OPENAI_API: ${OPENAI_API:-}
   OPENAI_API_KEY: ${OPENAI_API_KEY:-${OPENAI_API:-}}
   CLAUDE_API: ${CLAUDE_API:-}

@@ -84,12 +84,20 @@ On macOS or Linux, use `cp .env.example .env` for the second command. Edit `.env
 | Setting | Value |
 | --- | --- |
 | `DATABASE_URL` or `db_*` | Supply a PostgreSQL URL, or leave it blank and set `db_name`, `db_user`, `db_password`, `db_host`, and `db_port`. The application and ingestion scripts share these settings. |
-| `MODEL_PROVIDER` | Use `jetstream` for the Jetstream endpoint or a LangChain provider identifier such as `openai`. |
+| `MODEL_PROVIDER` | Use `jetstream`, `ollama` for local chat, or a LangChain provider identifier such as `openai`. |
+| `OLLAMA_BASE_URL`, `OLLAMA_DOCKER_BASE_URL` | Ollama's OpenAI-compatible chat endpoint: `http://localhost:11434/v1` on the host, `http://host.docker.internal:11434/v1` in Compose. Local Ollama needs no real API key. |
 | `LOW_MODEL`, `MEDIUM_MODEL`, `HIGH_MODEL` | Model IDs available from the selected provider. The visualization workflow uses the medium model and requires structured output support. |
 | Provider credentials | For Jetstream, fill in `JETSTREAM_API`. For other providers, configure the credential expected by the provider integration in your shell, such as `OPENAI_API_KEY`. |
 | `JETSTREAM_API`, `OPENAI_API`, `CLAUDE_API`, `GEMINI_API` | The settings loader requires all four fields to exist. Leave unused fields blank. |
 
 Keep real credentials and connection strings in your local `.env` or shell environment.
+
+To use local Ollama for the agent, run `ollama pull gpt-oss:20b`, set
+`MODEL_PROVIDER=ollama` and `LOW_MODEL`, `MEDIUM_MODEL`, `HIGH_MODEL` to
+`gpt-oss:20b`, then restart the Python process or run
+`docker compose up -d --build api mcp`. The same workflow and model tiers are used.
+Ollama must be running and reachable from Docker. Embedding and evaluation judge
+settings remain separate from the agent provider.
 
 ## Run the agent
 

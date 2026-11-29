@@ -6,6 +6,7 @@ from ai_drought_agent.app.database.configuration import connection_url
 class Settings(BaseSettings):
     jetstream_api: SecretStr
     jetstream_base_url: str = "https://llm.jetstream-cloud.org/api/"
+    ollama_base_url: str = "http://localhost:11434/v1"
     openai_api: SecretStr
     claude_api: SecretStr
     gemini_api: SecretStr
