@@ -73,8 +73,23 @@ requests, while the chat client stops waiting after four minutes.
 | 204 | Conversation deleted (`DELETE /api/v1/chat/{conversation_id}`) |
 | 404 | Unknown/expired conversation; start a new conversation without an ID |
 | 409 | Concurrent turn or turn limit; wait for the pending turn or start a new chat |
+| 429 | AI model service is busy/rate limited; respect the bounded `Retry-After` seconds header |
 | 422 | Empty/over-4,000-character message, invalid UUID, or unsupported request fields |
 | 503 | Agent/provider unavailable or conversation capacity reached |
+
+Model rate limits are reported distinctly from a general agent outage. The
+response detail contains safe retry guidance, never provider response bodies or
+credentials. Exhausted Explorer model retries propagate as errors rather than
+being stored as successful assistant replies. Failed turns leave the last
+successful conversation history intact. Batch evaluation shares the configured
+model service and should not be run concurrently with interactive chat when
+the provider is returning capacity errors.
+
+The November 28 incident was confirmed in API logs as `OpenAIRateLimitError`
+from Jetstream. After stopping batch evaluation and deploying the error-handling
+fix, a live AI Analyst request for active weather stations returned the six
+eligible station codes from the database in 10.91 seconds. The model remains
+`gpt-oss-120b`; this successful check does not guarantee upstream capacity.
 
 History is isolated per server-generated conversation ID and stored in memory in
 one API process. Defaults: 128 conversations, one-hour idle expiry and 50 successful

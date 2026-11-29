@@ -11,10 +11,26 @@ from ai_drought_agent.app.agents.schemas.answer import ChatAnswer
 
 
 class ChatError(Exception):
-    def __init__(self, status_code, detail):
+    def __init__(self, status_code, detail, *, headers=None):
         self.status_code = status_code
         self.detail = detail
+        self.headers = headers or {}
         super().__init__(detail)
+
+
+def model_rate_limit(exc):
+    """Expose a bounded retry delay, never provider payloads, URLs or credentials."""
+    if getattr(exc, 'status_code', None) != 429:
+        return None
+    response = getattr(exc, 'response', None)
+    raw = response.headers.get('retry-after', '') if response is not None else ''
+    try:
+        delay = max(1, min(300, int(raw)))
+    except (TypeError, ValueError, OverflowError):
+        delay = 10
+    unit = 'second' if delay == 1 else 'seconds'
+    return ChatError(429, f'The AI model service is busy (rate limited). Please try again in {delay} {unit}.',
+        headers={'Retry-After': str(delay), 'Cache-Control': 'no-store'})
 
 
 @dataclass
@@ -100,7 +116,7 @@ class ChatService:
                 if not session.turns:
                     with self._registry_lock:
                         self._sessions.pop(identifier, None)
-                raise ChatError(503, 'The AI agent is temporarily unavailable. Please try again.') from None
+                raise (model_rate_limit(exc) or ChatError(503, 'The AI agent is temporarily unavailable. Please try again.')) from None
             session.messages = [*inputs['messages'], AIMessage(content=answer.content)]
             session.turns += 1
             return {'conversation_id': identifier, 'answer': answer, 'route': route}

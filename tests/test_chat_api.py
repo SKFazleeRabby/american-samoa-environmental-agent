@@ -25,6 +25,12 @@ def chat_api():
         text = messages[-1].text
         if text == 'fail':
             raise ValueError('private-provider-key postgres://private-password')
+        if text == 'rate-limit':
+            import httpx
+            from openai import RateLimitError
+            raise RateLimitError('private-provider-response', response=httpx.Response(429,
+                headers={'Retry-After': '7'}, request=httpx.Request('POST', 'https://private.example/')),
+                body={'secret': 'private-provider-key'})
         if text == 'block':
             started.set()
             assert release.wait(10)
@@ -96,6 +102,65 @@ def test_failure_is_safe_and_does_not_commit_history(chat_api, caplog):
     count = len(service._sessions)
     assert client.post('/api/v1/chat', json={'message': 'fail'}).status_code == 503
     assert len(service._sessions) == count
+
+
+def test_model_rate_limit_is_specific_safe_and_preserves_successful_history(chat_api, caplog):
+    client, service, calls, _, _ = chat_api
+    identifier = client.post('/api/v1/chat', json={'message': 'hello'}).json()['conversation_id']
+    response = client.post('/api/v1/chat', json={'message': 'rate-limit', 'conversation_id': identifier})
+    assert response.status_code == 429
+    assert response.headers['retry-after'] == '7'
+    assert response.headers['cache-control'] == 'no-store'
+    assert 'model service is busy' in response.json()['detail']
+    assert 'private' not in response.text + caplog.text
+    assert client.post('/api/v1/chat', json={'message': 'retry', 'conversation_id': identifier}).status_code == 200
+    assert [m.text for m in calls[-1]] == ['hello', 'Answer to: hello', 'retry']
+    count = len(service._sessions)
+    assert client.post('/api/v1/chat', json={'message': 'rate-limit'}).status_code == 429
+    assert len(service._sessions) == count
+
+
+@pytest.mark.parametrize('raw,expected', [('0', '1'), ('999999', '300'), ('invalid', '10'), ('', '10')])
+def test_retry_delay_is_bounded(raw, expected):
+    import httpx
+    from openai import RateLimitError
+    from ai_drought_agent.app.services.chat_service import model_rate_limit
+    exc = RateLimitError('not public', response=httpx.Response(429, headers={'Retry-After': raw},
+        request=httpx.Request('POST', 'https://example.com/')), body=None)
+    assert model_rate_limit(exc).headers['Retry-After'] == expected
+
+
+def test_langchain_rate_limit_wrapper_is_recognized():
+    import httpx
+    from langchain_openai.chat_models.base import OpenAIRateLimitError
+    from ai_drought_agent.app.services.chat_service import model_rate_limit
+    exc = OpenAIRateLimitError('provider body must stay private', response=httpx.Response(429,
+        request=httpx.Request('POST', 'https://example.com/')), body=None)
+    assert model_rate_limit(exc).status_code == 429
+
+
+def test_explorer_retry_exhaustion_raises_instead_of_returning_a_fake_answer(monkeypatch):
+    import httpx
+    from openai import RateLimitError
+    from langchain_core.language_models.fake_chat_models import FakeMessagesListChatModel
+    from langchain.agents.middleware import ModelRetryMiddleware
+    from ai_drought_agent.app.agents import explore_agent
+    from ai_drought_agent.app.config.model_factory import ModelFactory
+
+    attempts = []
+    class FailingModel(FakeMessagesListChatModel):
+        def bind_tools(self, tools, **kwargs):
+            return self
+        def _generate(self, *args, **kwargs):
+            attempts.append(1)
+            raise RateLimitError('private model error', response=httpx.Response(429,
+                request=httpx.Request('POST', 'https://example.com/')), body=None)
+    monkeypatch.setattr(ModelFactory, 'get', lambda effort: FailingModel(responses=[AIMessage(content='unused')]))
+    monkeypatch.setattr(explore_agent, 'ModelRetryMiddleware', lambda **kwargs:
+        ModelRetryMiddleware(**kwargs, initial_delay=0, jitter=False))
+    with pytest.raises(RateLimitError):
+        explore_agent.ExploreAgent().invoke('List stations')
+    assert len(attempts) == 3
 
 
 def test_overlapping_turns_rejected_without_blocking_other_sessions(chat_api):

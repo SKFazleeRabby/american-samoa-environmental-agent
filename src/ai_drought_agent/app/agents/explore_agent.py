@@ -22,7 +22,7 @@ class ExploreAgent:
             checkpointer=checkpointer,
             middleware=[
                 ToolActivityMiddleware(),
-                ModelRetryMiddleware(max_retries=2),
+                ModelRetryMiddleware(max_retries=2, on_failure="error"),
                 ToolRetryMiddleware(max_retries=2),
                 SummarizationMiddleware(model, trigger=[("messages", 24), ("tokens", 6000)], keep=("messages", 8)),
             ],

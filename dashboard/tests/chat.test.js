@@ -20,11 +20,17 @@ test('chat starts a server session and reuses its ID on follow-ups, retaining ci
 });
 
 test('expired, busy and unavailable sessions retain their error status without fake answers', async () => {
-  for (const status of [404, 409, 503]) {
+  for (const status of [404, 409, 429, 503]) {
     await assert.rejects(sendChatMessage('Question', id, { fetchImpl: async () => Response.json({ detail: 'Agent unavailable' }, { status }) }),
       error => error.status === status && /unavailable/.test(error.message));
   }
   await assert.rejects(sendChatMessage('Question', id, { fetchImpl: async () => Response.json({}) }), /unexpected reply/);
+});
+
+test('model rate-limit guidance reaches AI Analyst without becoming an assistant reply', async () => {
+  const detail = 'The AI model service is busy (rate limited). Please try again in 7 seconds.';
+  await assert.rejects(sendChatMessage('Question', id, { fetchImpl: async () => Response.json({ detail },
+    { status: 429, headers: { 'Retry-After': '7' } }) }), error => error.status === 429 && error.message === detail);
 });
 
 test('delete handles empty 204 responses and already-expired sessions; busy deletion remains an error', async () => {
