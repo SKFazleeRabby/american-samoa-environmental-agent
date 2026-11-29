@@ -1,4 +1,5 @@
 from datetime import UTC, date, datetime
+from typing import Literal
 
 from ai_drought_agent.app.config.semantic_registry import resolve_variable_code
 from ai_drought_agent.app.config.settings import settings
@@ -67,10 +68,44 @@ class StationAnalysisService:
             "notice": "Use database summaries or narrower periods for complete statistics.",
         }
 
-    def availability(self, station_codes: list[str] | None = None, variable_code: str | None = None) -> dict:
+    def availability(self, station_codes: list[str] | None = None, variable_code: str | None = None,
+                     detail: Literal['summary', 'bounds', 'cadence', 'yearly'] = 'summary', offset: int = 0, limit: int = 100) -> dict:
+        if detail not in {'summary', 'bounds', 'cadence', 'yearly'} or offset < 0 or not 1 <= limit <= 100:
+            raise ValueError('Use summary, bounds, cadence, or yearly detail, offset >= 0, and limit between 1 and 100.')
         station_codes = analysis_codes(station_codes) if station_codes is not None else None
         variable = resolve_variable_code(variable_code) if variable_code is not None else None
-        records = self.observations.data_availability(station_codes, variable)
+        records = self.observations.data_availability(station_codes, variable, by_year=detail == 'yearly')
+        if detail == 'bounds':
+            rows = [{'first_date': min(row['first_date'] for row in records),
+                     'last_date': max(row['last_date'] for row in records)}] if records else []
+        elif detail == 'cadence':
+            cadences = {}
+            for row in records:
+                cadence = row['interval_seconds']
+                item = cadences.setdefault(cadence, {'interval_seconds': cadence, 'record_count': 0,
+                    'first_date': row['first_date'], 'last_date': row['last_date']})
+                item['record_count'] += row['record_count']
+                item['first_date'] = min(item['first_date'], row['first_date'])
+                item['last_date'] = max(item['last_date'], row['last_date'])
+            rows = sorted(cadences.values(), key=lambda row: row['interval_seconds'])
+        elif detail == 'summary':
+            rows = records
+        else:
+            rows = self._yearly_availability(records)
+        dates = [row['first_date'] for row in records if row['first_date'] is not None]
+        last_dates = [row['last_date'] for row in records if row['last_date'] is not None]
+        next_offset = offset + limit if offset + limit < len(rows) else None
+        return {
+            'detail': detail, 'first_date': min(dates, default=None), 'last_date': max(last_dates, default=None),
+            'cadences_seconds': sorted({row['interval_seconds'] for row in records}),
+            'rows': rows[offset:offset + limit], 'total_rows': len(rows), 'offset': offset, 'next_offset': next_offset,
+            'stations_without_records': sorted(set(station_codes or []) - {row['station_code'] for row in records}),
+            'date_basis': 'recorded_local_date',
+            'notice': 'Bounds describe recorded finite observations, including partial readings; they do not imply continuous coverage. Counts are by cadence and may overlap. Excluded analysis stations and records without a local date are omitted. Rows are paginated; use next_offset for additional rows.',
+        }
+
+    @staticmethod
+    def _yearly_availability(records: list[dict]) -> list[dict]:
         groups = {}
         for row in records:
             key = (row["station_code"], row["variable_code"], row["unit"], row["interval_seconds"])
@@ -85,8 +120,4 @@ class StationAnalysisService:
                     "interval_seconds": interval, "year": year, "record_count": 0,
                     "first_date": None, "last_date": None,
                 }))
-        return {
-            "rows": rows, "stations_without_records": sorted(set(station_codes or []) - {key[0] for key in groups}),
-            "date_basis": "recorded_local_date",
-            "notice": "Counts are recorded finite observations, including partial readings, by cadence. Excluded analysis stations and records without a local date are omitted.",
-        }
+        return rows

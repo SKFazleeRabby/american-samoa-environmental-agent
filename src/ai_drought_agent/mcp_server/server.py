@@ -406,10 +406,16 @@ def get_observation_samples(
 
 
 @mcp.tool
-def get_data_availability(station_codes: list[str] | None = None, variable_code: str | None = None) -> dict:
-    """Find usable record counts, dates, and missing calendar years across stations and variables."""
+def get_data_availability(station_codes: list[str] | None = None, variable_code: str | None = None,
+                          detail: str = 'summary', offset: int = 0, limit: int = 100) -> dict:
+    """Get compact coverage; use detail='bounds' for earliest/latest dates only,
+    detail='cadence' for daily/hourly sampling,
+    and detail='yearly' for annual counts and missing years.
+    Filter rainfall with variable_code='precipitation'. Bounds span the full selection.
+    Results are paginated at 100 rows; follow next_offset for further rows.
+    """
     codes = _selected_station_codes(station_codes)
-    return StationAnalysisService(observations).availability(codes, variable_code)
+    return StationAnalysisService(observations).availability(codes, variable_code, detail, offset, limit)
 
 
 @mcp.tool

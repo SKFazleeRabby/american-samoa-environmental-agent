@@ -1,4 +1,5 @@
 from langchain.tools import tool
+from typing import Literal
 from ai_drought_agent.app.database.repositories.station_repository import StationRepository
 from ai_drought_agent.app.database.repositories.variable_repository import VariableRepository
 from ai_drought_agent.app.database.repositories.observation_repository import ObservationRepository
@@ -98,11 +99,18 @@ def get_observations(station_code: str, variable_code: str, start: str, end: str
 
 
 @tool
-def get_data_availability(station_codes: list[str] | None = None, variable_code: str | None = None) -> dict:
-    """Discover station-variable date coverage and usable record counts by local year and cadence."""
+def get_data_availability(station_codes: list[str] | None = None, variable_code: str | None = None,
+                          detail: Literal['summary', 'bounds', 'cadence', 'yearly'] = 'summary', offset: int = 0, limit: int = 100) -> dict:
+    """Get compact recorded date bounds by default. Filter rainfall with variable_code='precipitation'.
+    first_date/last_date cover the entire selected scope, not just this page; bounds do not imply no gaps.
+    Use detail='bounds' for earliest/latest recorded dates only, without per-station inventories.
+    Use detail='cadence' for daily/hourly/subdaily sampling questions, without annual or station inventories.
+    Request detail='yearly' only for annual counts or availability charts. Follow next_offset for more rows.
+    Responses contain at most 100 rows; narrow station/variable filters before requesting yearly detail.
+    """
     if station_codes is None:
         station_codes = [station.code for station in stations.get_all(category="all", status="all")]
-    return StationAnalysisService(observations).availability(station_codes, variable_code)
+    return StationAnalysisService(observations).availability(station_codes, variable_code, detail, offset, limit)
 
 
 @tool(response_format="content_and_artifact")

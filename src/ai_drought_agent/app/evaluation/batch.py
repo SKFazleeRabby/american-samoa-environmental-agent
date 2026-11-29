@@ -70,12 +70,18 @@ def graph_worker(task, directory, recursion_limit):
     os.chdir(ROOT)  # Settings use the project's .env, even when launched elsewhere.
     with (directory / "worker.log").open("w", encoding="utf-8") as log, redirect_stdout(log), redirect_stderr(log):
         tracker = EvaluationCallback(directory / "events.jsonl")
+        callbacks = [tracker]
+        if os.getenv('EVALUATION_CAPTURE_EVIDENCE') == '1':
+            from ai_drought_agent.app.evaluation.evidence import EvidenceCallback
+            evidence = EvidenceCallback(directory / 'evidence.jsonl')
+            evidence.capture_direct_visualization_tools()
+            callbacks.append(evidence)
         tracker.emit("attempt_start")
         result = {"answer": "", "status": "error", "error": "", "actual_route": ""}
         try:
             from ai_drought_agent.app.graph.workflow import graph
             inputs = {"messages": [*task["history"], {"role": "user", "content": task["question"]}]}
-            config = {"configurable": {"thread_id": f"batch-{uuid4()}"}, "callbacks": [tracker],
+            config = {"configurable": {"thread_id": f"batch-{uuid4()}"}, "callbacks": callbacks,
                       "recursion_limit": recursion_limit, "tags": ["csv-evaluation"]}
             for namespace, mode, payload in graph.stream(inputs, config=config, stream_mode=["custom", "updates"], subgraphs=True):
                 if mode == "custom":

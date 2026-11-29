@@ -107,3 +107,60 @@ Results are checkpointed atomically after each question. Errors do not stop late
 Each question runs in a separate process with a hard local timeout of 300 seconds by default (`--timeout` changes it). A stopped client cannot guarantee cancellation of work already submitted to an external provider or MCP server. Such unreported usage is not inferred. If the parent process itself crashes before checkpointing a completed answer, resuming can retry that row; the earlier attempt trace remains included in accounting.
 
 Exit codes: `0` for successful selected work, `1` when selected rows failed/timed out, `2` for CLI/configuration errors, and `130` for interruption. Use `--help` for all options.
+
+## Answer quality evaluation
+
+To keep generation on the configured agent workflow while grading with local Ollama,
+install `gpt-oss:20b` with `ollama pull gpt-oss:20b`, then run the evaluator separately:
+
+```powershell
+uv run python scripts/evaluate_system_answers.py outputs/system-tests/your-run --judge-provider ollama --judge-model gpt-oss:20b --workers 1
+```
+
+This selects only the grading model. It does not change `.env`, the agent model,
+MCP services, or the configured relevance embedding model. Use a fresh result
+directory to keep historical scores intact. Judge identities differ, so compare
+improvements using the same grading model.
+
+For an evaluation run, set `EVALUATION_CAPTURE_EVIDENCE=1` before running the questions.
+Each isolated worker then saves `evidence.jsonl` alongside its response. This is separate
+from the content-free telemetry: it contains actual tool results and can contain queried
+data. Tool arguments, credentials and model prompts are not captured by this hook.
+Structured answer submissions and model-generated figures are excluded as evidence.
+
+After all 200 questions finish:
+
+```powershell
+uv run python scripts/evaluate_system_answers.py outputs/system-tests/your-run
+```
+
+The directory can contain `answers.csv` from one runner, or disjoint
+`answers-part1.csv`, `answers-part2.csv`, etc. from multiple runners using `--ids`.
+The evaluator refuses unfinished runs or duplicate completed question IDs and merges
+the disjoint results in question order. Use `--expected-count` for a smaller test set.
+Existing successful grades are reused; failed judge calls are retried on rerun.
+
+Outputs are `evaluated-answers.csv`, `evaluation-summary.json`,
+`evaluation-report.md`, and per-question `grading/<id>.json` with extracted claims,
+judge verdicts and reasons. Judge usage is recorded separately in `.events.jsonl` files.
+Generation failures remain in the report and completion-rate denominator; missing
+quality measurements remain null with explicit scored-answer counts.
+
+The local evaluator implements RAGAS-style answer relevancy (three reverse questions,
+mean embedding cosine, zero for noncommittal answers) and faithfulness (supported atomic
+claims divided by extracted factual claims), plus an explicit 0â€“4 response
+appropriateness rubric normalized to 0â€“1. It uses the configured high-tier chat model
+at temperature zero and the configured embedding model. This is a local implementation,
+not the Ragas package or a human factual-accuracy benchmark. A judge from the same model
+family can share the agent's biases. Faithfulness is unavailable without captured
+evidence, for claim-free replies, or if evidence exceeds the declared judge budget;
+evidence is never silently truncated. Noncommittal but appropriate clarifications and
+refusals may receive low reverse-question relevance.
+
+Quoted local-document citations are also checked against the passages actually
+returned during that question. This tests quote integrity rather than completeness
+of citation coverage. Without reviewed reference answers or relevance judgments,
+answer correctness, retrieval recall/MRR/nDCG, BLEU and ROUGE are reported as unavailable.
+
+Definitions: [faithfulness](https://docs.ragas.io/en/stable/concepts/metrics/available_metrics/faithfulness/)
+and [response relevancy](https://docs.ragas.io/en/stable/concepts/metrics/available_metrics/answer_relevance/).

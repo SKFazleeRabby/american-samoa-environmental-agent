@@ -40,6 +40,10 @@ class ExploreAgent:
                 If the code is not recognized, check available stations.
                 If no active stations found in a category, look for inactive stations.
                 Handle database discovery, retrieval, simple inspection, and basic exploration. 
+                For earliest/latest recorded dates, request bounds-only availability filtered
+                to the requested variable. Annual detail is only for explicit yearly coverage requests.
+                Do not load observations or annual inventories to answer a date-bound question.
+                Use compact cadence availability for hourly versus daily sampling questions.
                 Do not make drought interpretations.
                 """
     

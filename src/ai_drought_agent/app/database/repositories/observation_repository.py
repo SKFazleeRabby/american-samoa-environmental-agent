@@ -52,12 +52,12 @@ class ObservationRepository:
         with database.session() as session:
             return [dict(row) for row in session.execute(stmt).mappings()]
 
-    def data_availability(self, station_codes: list[str] | None, variable_code: str | None) -> list[dict]:
+    def data_availability(self, station_codes: list[str] | None, variable_code: str | None, *, by_year: bool = True) -> list[dict]:
         year = extract("year", Observation.local_date).label("year")
         stmt = (
             select(
                 Station.code.label("station_code"), Variable.code.label("variable_code"), Variable.unit,
-                Observation.interval_seconds, year, func.count().label("record_count"),
+                Observation.interval_seconds, *([year] if by_year else []), func.count().label("record_count"),
                 func.min(Observation.local_date).label("first_date"),
                 func.max(Observation.local_date).label("last_date"),
             )
@@ -66,8 +66,8 @@ class ObservationRepository:
             .join(Variable, Observation.variable_id == Variable.id)
             .where(Observation.local_date.is_not(None), Observation.recorded(),
                    func.lower(Station.code).not_in(excluded_station_codes()))
-            .group_by(Station.code, Variable.code, Variable.unit, Observation.interval_seconds, year)
-            .order_by(Station.code, Variable.code, Observation.interval_seconds, year)
+            .group_by(Station.code, Variable.code, Variable.unit, Observation.interval_seconds, *([year] if by_year else []))
+            .order_by(Station.code, Variable.code, Observation.interval_seconds, *([year] if by_year else []))
         )
         if station_codes is not None:
             stmt = stmt.where(Station.code.in_(station_codes))

@@ -112,9 +112,54 @@ class ScriptedModel(FakeMessagesListChatModel):
         return self
 
 
+def test_availability_summary_returns_full_bounds_without_year_expansion(station_data):
+    result = server.get_data_availability(variable_code='rainfall', limit=1)
+    assert result['detail'] == 'summary'
+    assert result['first_date'] == date(2023, 1, 1)
+    assert result['last_date'] == date(2025, 1, 2)
+    assert len(result['rows']) == 1
+    assert 'year' not in result['rows'][0]
+    assert result['next_offset'] == 1
+    assert result['total_rows'] == 5
+    assert result['stations_without_records'] == ['Empty']
+    next_page = server.get_data_availability(variable_code='rainfall', offset=1, limit=1)
+    assert next_page['first_date'] == result['first_date']
+    assert next_page['rows'] != result['rows']
+
+
+def test_availability_cadence_returns_only_distinct_intervals(station_data):
+    result = server.get_data_availability(variable_code='rainfall', detail='cadence')
+    assert result['cadences_seconds'] == [3600, 86400]
+    assert len(result['rows']) == 2
+    assert result['next_offset'] is None
+    assert all('year' not in row and 'station_code' not in row for row in result['rows'])
+    assert [row['record_count'] for row in result['rows']] == [1, 8]
+    with pytest.raises(ValueError, match='limit'):
+        server.get_data_availability(limit=101)
+    with pytest.raises(ValueError, match='offset'):
+        server.get_data_availability(offset=-1)
+
+
+def test_availability_bounds_returns_one_aggregate_not_station_inventory(station_data):
+    result = server.get_data_availability(variable_code='rainfall', detail='bounds')
+    assert result['rows'] == [{'first_date': date(2023, 1, 1), 'last_date': date(2025, 1, 2)}]
+    assert result['first_date'] == date(2023, 1, 1)
+    assert result['last_date'] == date(2025, 1, 2)
+    assert result['total_rows'] == 1
+
+
+def test_availability_empty_summary_and_cadence(station_data):
+    for detail in ['summary', 'bounds', 'cadence', 'yearly']:
+        result = server.get_data_availability(station_codes=['Empty'], detail=detail)
+        assert result['rows'] == []
+        assert result['first_date'] is None and result['last_date'] is None
+        assert result['cadences_seconds'] == []
+        assert result['stations_without_records'] == ['Empty']
+
+
 def test_explorer_delegates_availability_chart_and_emits_skill_events(station_data, monkeypatch):
     # Retrieve real fixture coverage once, then give those records to the visualization delegate.
-    availability = server.get_data_availability(variable_code="precipitation")
+    availability = server.get_data_availability(variable_code="precipitation", detail="yearly")
     rows = availability["rows"]
     assert availability["stations_without_records"] == ["Empty"]
     assert any(row["year"] == 2024 and row["record_count"] == 0 for row in rows)
