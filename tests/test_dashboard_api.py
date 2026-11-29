@@ -314,3 +314,25 @@ def test_postgres_connections_and_queries_have_bounded_waits(monkeypatch):
     assert factory.call_args.args[0].drivername == "postgresql+psycopg"
     assert factory.call_args.kwargs["connect_args"]["connect_timeout"] == 7
     assert "statement_timeout=3000" in factory.call_args.kwargs["connect_args"]["options"]
+
+
+def test_weekly_assessment_api_aligns_all_indicators(api_db):
+    client, _, _ = api_db
+    response = client.get('/api/v1/dashboard', params={'assessment_date': '2025-01-07'})
+    assert response.status_code == 200, response.text
+    report = response.json()
+    metadata = report['metadata']
+    assert metadata['assessment_date'] == '2025-01-07'
+    assert metadata['start_date'] == '2024-12-31'
+    assert metadata['end_date'] == '2025-01-06'
+    assert metadata['assessment_cutoff_utc'] == '2025-01-07T12:00:00Z'
+    assert metadata['daily_data_cutoff_utc'] == '2025-01-07T11:00:00Z'
+    results = report['drought']['area']['spi']['results']
+    assert {row['end_date'] for row in results} == {'2025-01-06'}
+    comparison = report['historical']['comparison']
+    assert comparison['start_date'] == results[0]['start_date'] == '2024-10-07'
+    assert comparison['end_date'] == results[0]['end_date']
+    assert comparison['percentile'] == results[0]['empirical_percentile']
+    assert report['weekly']['weeks'][-1]['assessment_date'] == '2025-01-07'
+    for params in ({'assessment_date': '2025-01-06'}, {'assessment_date': '2025-01-07', **PARAMS}):
+        assert client.get('/api/v1/dashboard', params=params).status_code == 422

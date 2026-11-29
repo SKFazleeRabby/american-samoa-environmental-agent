@@ -81,3 +81,11 @@ test('current conditions load independently with exact scope and preserve gaps a
   assert.deepEqual(result, fixture);
   await assert.rejects(loadCurrentConditions(filters, { fetchImpl: async () => Response.json({}) }), /API contract/);
 });
+
+
+test('weekly requests send the assessment date without conflicting custom dates', () => {
+  const params = new URLSearchParams(reportQuery({ dates: { start: '2026-11-17', end: '2026-11-23', assessment_date: '2026-11-24' }, selected: null }));
+  assert.equal(params.get('assessment_date'), '2026-11-24');
+  assert.equal(params.has('start_date'), false);
+  assert.equal(params.has('end_date'), false);
+});

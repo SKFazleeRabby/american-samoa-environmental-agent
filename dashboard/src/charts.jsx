@@ -103,9 +103,9 @@ export function StationRows({ stations = [] }) {
 
 export function WeeklyBars({ weeks = [] }) {
   if (!weeks.length) return <Empty>No weekly records available.</Empty>;
-  return weeks.map(week => <div className="week" key={week.end_date}><small>{dateLabel(week.end_date)}</small>
-    <div title={`${week.start_date} to ${week.end_date}: ${coverageLabel(week)}; ${week.missing_days} missing days`} className={`week-block ${week.rainfall_mm === null || week.status !== 'ok' ? 'future' : week.below_reference ? '' : 'wet'}`}>
-      {number(week.rainfall_mm, 0)}<small>{week.rainfall_mm === null ? 'gap' : 'mm'}</small>
+  return weeks.map(week => <div className="week" key={week.end_date}><small>{dateLabel(week.assessment_date || week.end_date)}</small>
+    <div title={`${week.assessment_date ? `SPI-3 ${number(week.spi_3, 2)}; matched percentile ${number(week.empirical_percentile, 1)}%; analysis ${week.analysis_start_date} to ${week.analysis_end_date}; ${number(week.analysis_record_coverage_pct, 1)}% analysis station-days. ` : ''}${week.start_date} to ${week.end_date}: ${coverageLabel(week)}; ${week.missing_days} missing days`} style={week.assessment_date ? { backgroundColor: categoryColor(week.calculated_category), color: '#172b36' } : undefined} className={`week-block ${week.rainfall_mm === null || week.status !== 'ok' ? 'future' : week.below_reference ? '' : 'wet'}`}>
+      {week.assessment_date ? (week.calculated_category === 'None' ? 'Normal' : week.calculated_category || '-') : number(week.rainfall_mm, 0)}<small>{week.assessment_date ? `${number(week.rainfall_mm, 0)} mm/week` : week.rainfall_mm === null ? 'gap' : 'mm'}</small>
     </div>
     <small>{number(week.record_coverage_pct, 0)}% records</small><small>{isNumber(week.sampling_completeness_pct) ? `${number(week.sampling_completeness_pct, 0)}% sampling` : 'sampling unknown'}</small>
   </div>);

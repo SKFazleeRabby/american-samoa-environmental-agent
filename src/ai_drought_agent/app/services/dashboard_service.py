@@ -22,6 +22,9 @@ from ai_drought_agent.app.services.drought_service import DroughtService
 from ai_drought_agent.app.config.station_policy import analysis_allowed, excluded_station_codes
 
 
+from ai_drought_agent.app.services.reporting_calendar import assessment_cutoff, latest_assessment, rolling_start
+
+
 TIMEZONE = "Pacific/Pago_Pago"
 
 
@@ -37,7 +40,19 @@ class DashboardWindow:
     ending_month: str | None = None
     threshold_mm: float = 1.0
 
+    assessment_date: date | None = None
+
+    @classmethod
+    def for_assessment(cls, day=None, codes=(), threshold_mm=1.):
+        day = day or latest_assessment()
+        return cls(day - timedelta(days=7), day - timedelta(days=1), codes, None, threshold_mm, day)
+
     def __post_init__(self):
+        if self.assessment_date:
+            if assessment_cutoff(self.assessment_date) > datetime.now(UTC):
+                raise ValueError("Assessment cutoff has not passed yet.")
+            if self.ending_month or self.start != self.assessment_date - timedelta(days=7) or self.end != self.assessment_date - timedelta(days=1):
+                raise ValueError("Weekly assessments require the seven completed local days before Tuesday.")
         if self.start > self.end or (self.end - self.start).days >= 366:
             raise ValueError("Reporting windows must contain 1–366 inclusive days.")
         if self.start < date(1900, 1, 1):
@@ -133,7 +148,7 @@ class DashboardSnapshot:
         self.drought_service = DroughtService(available_data=True)
         self.codes = [s.code for s in stations]
         self.days = (window.end - window.start).days + 1
-        self.month = window.spi_month
+        self.month = window.end.replace(day=1) if window.assessment_date else window.spi_month
         self.metadata = {
             "start_date": window.start, "end_date": window.end, "days": self.days,
             "station_codes": self.codes,
@@ -149,6 +164,12 @@ class DashboardSnapshot:
                 "Airport temperature is from METAR; its relative humidity is derived from temperature and dew point. Hourly sensor completeness differs from the binary availability indicator on Airport 24-hour rainfall reports. Soil moisture is not supplied by METAR.",
             ],
         }
+        if window.assessment_date:
+            cutoff = assessment_cutoff(window.assessment_date)
+            self.metadata.update(assessment_date=window.assessment_date, assessment_cutoff_utc=cutoff,
+                daily_data_cutoff_utc=cutoff - timedelta(hours=1), cutoff_lag_hours=1,
+                date_basis='Tuesday assessment; completed Samoa daily totals through Monday')
+            self.metadata['notices'].append('Daily totals end at Tuesday 00:00 Samoa (11:00 UTC), one hour before the USDM 12:00 UTC cutoff. The final hour cannot be reconstructed from daily records. Airport rainfall retains its reported 24-hour observation-date convention.')
         if service.cache_seconds:
             self.metadata['notices'].append(f'Observation inputs may be cached for up to {service.cache_seconds} seconds.')
 
@@ -225,13 +246,13 @@ class DashboardSnapshot:
     @cached_property
     def drought(self):
         def assess(series, codes, confirmed_series):
-            report = {"spi": self.drought_service.spi_report(series, self.month),
+            report = {"spi": self.drought_service.spi_report(series, self.month, through_date=self.window.end if self.window.assessment_date else None),
                     "dry_spell": self.drought_service.longest_dry_spell(confirmed_series, self.window.start, self.window.end, self.window.threshold_mm),
-                    "historical_comparison": self.drought_service.historical_comparison(series, self.window.start, self.window.end)}
+                    "historical_comparison": self.drought_service.historical_comparison(series, rolling_start(self.window.end, 3) if self.window.assessment_date else self.window.start, self.window.end, lookback_months=3 if self.window.assessment_date else None)}
             for result in [*report['spi']['results'], report['historical_comparison']]:
                 start, end = result['start_date'], result['end_date']
                 result.update(self.analysis_coverage(start, end, codes))
-                baseline = self.drought_service.historical_rainfall_windows(series, start, end)
+                baseline = self.drought_service.historical_rainfall_windows(series, start, end, lookback_months=result.get("timescale_months", 3) if self.window.assessment_date else None)
                 spatial = [self.analysis_coverage(row['start_date'], row['end_date'], codes)['record_coverage_pct']
                     for row in baseline if row['rainfall_mm'] is not None]
                 result['baseline_mean_station_coverage_pct'] = mean(spatial) if spatial else 0.
@@ -271,9 +292,11 @@ class DashboardSnapshot:
 
     @cached_property
     def historical(self):
-        comparison = self.drought_service.historical_comparison(self.area, self.window.start, self.window.end)
-        comparison.update(self.analysis_coverage(self.window.start, self.window.end, self.codes))
-        windows = self.drought_service.historical_rainfall_windows(self.area, self.window.start, self.window.end)
+        start = rolling_start(self.window.end, 3) if self.window.assessment_date else self.window.start
+        kwargs = dict(lookback_months=3) if self.window.assessment_date else {}
+        comparison = self.drought_service.historical_comparison(self.area, start, self.window.end, **kwargs)
+        comparison.update(self.analysis_coverage(start, self.window.end, self.codes))
+        windows = self.drought_service.historical_rainfall_windows(self.area, start, self.window.end, **kwargs)
         for row in windows:
             row.update(self.analysis_coverage(row['start_date'], row['end_date'], self.codes))
             row['status'] = 'ok' if row['record_coverage_pct'] == 100 and row['sampling_completeness_pct'] == 100 else 'partial' if row['observed_station_days'] else 'unavailable'
@@ -318,7 +341,14 @@ class DashboardSnapshot:
             recorded = [v for v in values if v is not None]
             total, missing = (fsum(recorded) if recorded else None), 7 - len(recorded)
             coverage = self.coverage(start, end)
-            rows.append({"start_date": start, "end_date": end, "rainfall_mm": total,
+            assessment = {}
+            if self.window.assessment_date:
+                spi = self.drought_service.spi_report(self.area, end.replace(day=1), through_date=end, timescales=(3,))['results'][0]
+                assessment = dict(assessment_date=end + timedelta(days=1), spi_3=spi['spi'],
+                    calculated_category=spi['spi_usdm_category'], empirical_percentile=spi['empirical_percentile'],
+                    analysis_start_date=spi['start_date'], analysis_end_date=end,
+                    analysis_record_coverage_pct=self.analysis_coverage(spi['start_date'], end, self.codes)['record_coverage_pct'])
+            rows.append({"start_date": start, "end_date": end, "rainfall_mm": total, **assessment,
                          "missing_days": missing, **coverage,
                          "below_reference": total < reference_mm if total is not None and coverage['status'] == 'ok' else None})
         return {"metadata": self.metadata, "threshold_mm": reference_mm, "weeks": rows}

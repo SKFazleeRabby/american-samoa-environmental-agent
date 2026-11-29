@@ -2,7 +2,7 @@
 export const API_BASE = (import.meta.env?.VITE_API_BASE_URL || '').replace(/\/$/, '');
 
 export function reportQuery({ dates, selected }) {
-  const params = new URLSearchParams({ start_date: dates.start, end_date: dates.end });
+  const params = new URLSearchParams(dates.assessment_date ? { assessment_date: dates.assessment_date } : { start_date: dates.start, end_date: dates.end });
   // null means the backend's active rainfall network. An empty explicit set is invalid.
   if (selected !== null) {
     if (!selected.length) throw new Error('Select at least one station.');

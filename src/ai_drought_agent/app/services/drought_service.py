@@ -5,6 +5,7 @@ from math import fsum, isfinite, isnan, nextafter
 from statistics import mean
 
 from scipy.stats import gamma, norm
+from ai_drought_agent.app.services.reporting_calendar import rolling_start
 
 from ai_drought_agent.app.validation.analysis_validator import AnalysisValidator
 
@@ -181,8 +182,8 @@ class DroughtService:
             "spell_end_date": spell_end,
         }
 
-    def historical_comparison(self, daily_mm: dict[date, float], start: date, end: date) -> dict:
-        windows = self.historical_rainfall_windows(daily_mm, start, end)
+    def historical_comparison(self, daily_mm: dict[date, float], start: date, end: date, *, lookback_months=None) -> dict:
+        windows = self.historical_rainfall_windows(daily_mm, start, end, lookback_months=lookback_months)
         calendar_months = start.day == 1 and end == _month_end(end.year, end.month)
         observed, missing_days = self.analysis_total(daily_mm, start, end)
         totals = [window["rainfall_mm"] for window in windows if window["rainfall_mm"] is not None]
@@ -199,7 +200,7 @@ class DroughtService:
             "end_date": end,
             "baseline_start_year": BASELINE_START_YEAR,
             "baseline_end_year": BASELINE_END_YEAR,
-            "window_matching": "calendar_months" if calendar_months else "same_end_date_and_duration",
+            "window_matching": "rolling_calendar_months" if lookback_months else "calendar_months" if calendar_months else "same_end_date_and_duration",
             "historical_windows": len(totals),
             "missing_days": missing_days,
             "observed_rainfall_mm": observed,
@@ -215,14 +216,17 @@ class DroughtService:
                 note='Available-day means are compared to available matched historical means; partial samples and changing station membership can bias results.') if self.available_data else {}),
         }
 
-    def historical_rainfall_windows(self, daily_mm: dict[date, float], start: date, end: date) -> list[dict]:
+    def historical_rainfall_windows(self, daily_mm: dict[date, float], start: date, end: date, *, lookback_months=None) -> list[dict]:
         """Expose the same matched baseline windows used by historical_comparison for charts."""
         duration = end - start
         calendar_months = start.day == 1 and end == _month_end(end.year, end.month)
         months = (end.year - start.year) * 12 + end.month - start.month + 1
         windows = []
         for year in range(BASELINE_START_YEAR, BASELINE_END_YEAR + 1):
-            if calendar_months:
+            if lookback_months:
+                historical_end = end.replace(year=year, day=min(end.day, monthrange(year, end.month)[1]))
+                historical_start = rolling_start(historical_end, lookback_months)
+            elif calendar_months:
                 historical_end = _month_end(year, end.month)
                 historical_start = _month_start(historical_end, months)
             else:
@@ -236,26 +240,29 @@ class DroughtService:
                             **(self.window_stats(daily_mm, historical_start, historical_end) if self.available_data else {})})
         return windows
 
-    def spi_report(self, daily_mm: dict[date, float], ending_month: date) -> dict:
-        end = _month_end(ending_month.year, ending_month.month)
+    def spi_report(self, daily_mm: dict[date, float], ending_month: date, *, through_date=None, timescales=SPI_TIMESCALES) -> dict:
+        end = through_date or _month_end(ending_month.year, ending_month.month)
         results = []
-        for months in SPI_TIMESCALES:
-            start = _month_start(end, months)
+        for months in timescales:
+            start = rolling_start(end, months) if through_date else _month_start(end, months)
             observed, missing_days = self.analysis_total(daily_mm, start, end)
             AnalysisValidator.validate_drought_metrics(rainfall_mm=observed)
             historical = []
             historical_coverage = []
-            for year in range(BASELINE_START_YEAR, BASELINE_END_YEAR + 1):
-                historical_end = _month_end(year, end.month)
-                historical_start = _month_start(historical_end, months)
-                total, _ = self.analysis_total(daily_mm, historical_start, historical_end)
+            for window in self.historical_rainfall_windows(daily_mm, start, end,
+                    lookback_months=months if through_date else None):
+                total = window['rainfall_mm']
                 if total is not None:
-                    stats = self.window_stats(daily_mm, historical_start, historical_end)
+                    stats = self.window_stats(daily_mm, window['start_date'], window['end_date'])
                     historical.append(stats['analysis_mean_mm_per_day'] if self.available_data else total)
                     historical_coverage.append(stats['day_coverage_pct'])
+            current = self.window_stats(daily_mm, start, end)['analysis_mean_mm_per_day'] if self.available_data else observed
+            percentile = self.percentile(historical, current) if historical and current is not None else None
 
             result = {
                 "timescale_months": months,
+                "empirical_percentile": percentile,
+                "percentile_usdm_category": self.percentile_category(percentile),
                 "start_date": start,
                 "end_date": end,
                 "rainfall_mm": observed,
@@ -297,6 +304,15 @@ class DroughtService:
             "distribution": "two_parameter_gamma_with_zero_adjustment",
             "results": results,
         }
+
+    @staticmethod
+    def percentile_category(value):
+        if value is None:
+            return None
+        for cutoff, category in ((2, "D4"), (5, "D3"), (10, "D2"), (20, "D1"), (30, "D0")):
+            if value <= cutoff:
+                return category
+        return "None"
 
     @staticmethod
     def _rainfall_total(daily_mm: dict[date, float], start: date, end: date) -> tuple[float | None, int]:

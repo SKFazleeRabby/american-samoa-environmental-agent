@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { completedLocalDate, rangeDates, number, lineSegments, mapCoordinates, stationRows, updatesByVariable } from '../src/data.js';
+import { completedLocalDate, rangeDates, assessmentDates, number, lineSegments, mapCoordinates, stationRows, updatesByVariable } from '../src/data.js';
 
 test('report dates use the last completed Samoa day, not UTC or the browser timezone', () => {
   assert.equal(completedLocalDate(new Date('2026-11-20T08:00:00Z')), '2026-11-18');
@@ -48,4 +48,12 @@ test('latest timestamps compare actual instants across offsets', () => {
   ]);
   assert.equal(updates.length, 1);
   assert.equal(updates[0].latest_observed_at, '2026-11-20T08:00:00Z');
+});
+
+
+test('weekly assessment rolls over at Tuesday 12 UTC and ends Monday', () => {
+  assert.equal(assessmentDates(undefined, new Date('2026-11-24T11:59:59Z')).assessment_date, '2026-11-17');
+  assert.deepEqual(assessmentDates(undefined, new Date('2026-11-24T12:00:00Z')), { start: '2026-11-17', end: '2026-11-23', assessment_date: '2026-11-24' });
+  assert.throws(() => assessmentDates('2026-11-23'), /Tuesday/);
+  assert.throws(() => assessmentDates('2026-12-01', new Date('2026-11-28T12:00:00Z')), /cutoff/);
 });

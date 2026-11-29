@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { DailyChart, TrendChart, PercentileChart, ComparisonChart, StationRows, WeeklyBars, StationMap, Empty, coverageLabel } from './charts.jsx';
-import { completedLocalDate, rangeDates, dateLabel, timestamp, number, isNumber, statusLabel, categoryColor, stationRows, updatesByVariable } from './data.js';
+import { assessmentDates, dateLabel, timestamp, number, isNumber, statusLabel, categoryColor, stationRows, updatesByVariable } from './data.js';
 import { loadStationCsv } from './api.js';
 import { useDashboard } from './useDashboard.js';
 
@@ -17,7 +17,7 @@ function MetricCard({ icon, color, label, metric, children, integer = false, loa
 }
 
 export default function App() {
-  const [dates, setDates] = useState(() => rangeDates(10));
+  const [dates, setDates] = useState(() => assessmentDates());
   const [selected, setSelected] = useState(null);
   const [revision, setRevision] = useState(0);
   const [stationMenu, setStationMenu] = useState(false);
@@ -41,7 +41,6 @@ export default function App() {
   const priorities = [...new Set([...(report?.stations.least_rainfall_station_codes || []), ...(report?.stations.longest_dry_spell_station_codes || [])])];
   const stationNames = Object.fromEntries(rows.map(row => [row.station.code, row.station.name]));
   const updates = updatesByVariable(report?.data_status.updates);
-  const belowWeeks = report?.weekly.weeks.filter(week => week.below_reference === true).length || 0;
   const fallback = <Empty>{loading ? 'Loading database report…' : 'Report unavailable. Check the connection and retry.'}</Empty>;
 
   useEffect(() => {
@@ -56,19 +55,23 @@ export default function App() {
     if (effectiveSelection.includes(code) && effectiveSelection.length === 1) return notify('Keep at least one station selected.');
     setSelected(effectiveSelection.includes(code) ? effectiveSelection.filter(c => c !== code) : [...effectiveSelection, code]);
   }
-  function chooseRange(days) { setDates(rangeDates(days, dates.end)); }
-  function reset() { setDates(rangeDates(10)); setSelected(null); setZoom(1); setStationMenu(false); setRevision(n => n + 1); }
+  function chooseWeek(offset) {
+    const day = new Date(`${dates.assessment_date}T12:00:00Z`);
+    day.setUTCDate(day.getUTCDate() + offset * 7);
+    setDates(assessmentDates(day.toISOString().slice(0, 10)));
+  }
+  function reset() { setDates(assessmentDates()); setSelected(null); setZoom(1); setStationMenu(false); setRevision(n => n + 1); }
   function applyDates(e) {
     e.preventDefault();
     if (e.nativeEvent.submitter?.value === 'cancel') { dateDialog.current.close(); return; }
     const values = new FormData(e.currentTarget);
-    const next = { start: values.get('start'), end: values.get('end') };
-    if (!next.start || !next.end || next.start > next.end) return setDateError('Choose an end date on or after the start date.');
-    if ((new Date(next.end) - new Date(next.start)) / 86400000 >= 366) return setDateError('Choose a window of 366 days or less.');
-    if (next.end > completedLocalDate()) return setDateError('Choose a completed American Samoa local day.');
-    if (next.start < '1900-01-01') return setDateError('Choose a start date on or after January 1, 1900.');
-    setDateError(''); setDates(next); dateDialog.current.close();
+    try {
+      const next = assessmentDates(values.get('assessment'));
+      if (next.start < '1900-01-01') throw new Error('Choose a date on or after January 8, 1900.');
+      setDateError(''); setDates(next); dateDialog.current.close();
+    } catch (error) { setDateError(error.message); }
   }
+
   async function exportData() {
     setExporting(true);
     try {
@@ -102,15 +105,15 @@ export default function App() {
     </div>
 
     <main className="dashboard" aria-busy={loading}>
-      <section className="page-heading"><div><h1>Station overview <span className={`badge ${report ? 'connected-badge' : 'neutral'}`}>{loading ? 'Updating…' : error ? 'Connection issue' : 'Database connected'}</span></h1><p>{scopeLabel} · {range} completed local days · Pacific/Pago_Pago</p></div>
-        <div className="view-controls"><div className="segmented" aria-label="Reporting period">{[10, 30, 90].map(days => <button key={days} data-range={days} className={range === days ? 'selected' : ''} aria-pressed={range === days} onClick={() => chooseRange(days)}>{days} days</button>)}</div><button className="text-button" onClick={() => setRevision(n => n + 1)}><Icon name="refresh" />Refresh</button><button className="text-button" id="reset-button" onClick={reset}>Reset</button></div>
+      <section className="page-heading"><div><h1>Station overview <span className={`badge ${report ? 'connected-badge' : 'neutral'}`}>{loading ? 'Updating…' : error ? 'Connection issue' : 'Database connected'}</span></h1><p>Assessment {dates.assessment_date} | {scopeLabel} · {range} completed local days · Pacific/Pago_Pago</p></div>
+        <div className="view-controls"><div className="segmented" aria-label="Assessment week"><button onClick={() => chooseWeek(-1)}>Previous week</button><button onClick={() => setDates(assessmentDates())}>Latest</button><button disabled={dates.assessment_date >= assessmentDates().assessment_date} onClick={() => chooseWeek(1)}>Next week</button></div><button className="text-button" onClick={() => setRevision(n => n + 1)}><Icon name="refresh" />Refresh</button><button className="text-button" id="reset-button" onClick={reset}>Reset</button></div>
       </section>
       {error && <div className="connection-error" role="alert"><Icon name="warning" /><div><strong>Unable to load this report</strong><p>{error}</p></div><button className="control" onClick={() => setRevision(n => n + 1)}>Retry</button></div>}
       {catalogError && <div className="notice" role="status">Station catalog: {catalogError} {report ? 'The map and filters use the current report stations.' : ''}</div>}
       <div className="notice"><Icon name="info" /><span>Available rainfall is reported with coverage. Partial totals do not estimate missing rainfall. Active rainfall stations are selected by default.</span></div>
 
       <section className="metrics" aria-label="Key conditions">
-        <article className="metric"><span className="metric-icon amber"><Icon name="warning" /></span><div><p>SPI-3 provisional equivalent</p><strong className="classification" style={{ color: categoryColor(metrics.drought_classification?.value) }}>{loading ? '…' : metrics.drought_classification?.value === 'None' ? 'Normal / wet' : metrics.drought_classification?.value || '—'}</strong><small>{statusLabel(report?.drought.area.spi.results.find(r => r.timescale_months === 3)?.status)}</small></div></article>
+        <article className="metric"><span className="metric-icon amber"><Icon name="warning" /></span><div><p>Calculated weekly drought status</p><strong className="classification" style={{ color: categoryColor(metrics.drought_classification?.value) }}>{loading ? '…' : metrics.drought_classification?.value === 'None' ? 'Normal / wet' : metrics.drought_classification?.value || '—'}</strong><small>SPI-3 equivalent  |  provisional  |  {dates.assessment_date}</small></div></article>
         <MetricCard label={`${range}-day available rainfall`} icon="drop" color="blue" metric={metrics.rainfall} loading={loading && !preview}>{coverageLabel(metrics.rainfall)}</MetricCard>
         <MetricCard label="Soil moisture" icon="sun" color="yellow" metric={metrics.soil_moisture} loading={loading && !preview} />
         <MetricCard label="Temperature" icon="thermometer" color="coral" metric={metrics.air_temperature} loading={loading && !preview} />
@@ -124,13 +127,13 @@ export default function App() {
           <p className="panel-footnote">Marker color: SPI-3 equivalent when available; gray means unclassified. Missing coordinates are not invented.</p>
         </Panel>
         <Panel className="rainfall-panel" title="Reporting-station daily rainfall" subtitle="Observed rainfall and comparable seasonal observations." badge="mm / day"><div className="chart" id="daily-chart">{report ? <DailyChart points={report.rainfall.points} /> : fallback}</div><div className="chart-legend"><span><i className="line-key blue-line" />Observed average</span><span><i className="line-key teal-line dashed" />Historical daily mean</span><span><i className="line-key purple-line dashed" />Previous period</span></div><p className="panel-footnote">Daily mean of available stations; contributors may vary. Partial sensor accumulations are included. Historical lines use available eligible stations; station membership may differ across years.</p></Panel>
-        <Panel className="spi-panel" title="SPI precipitation anomalies" subtitle={`Completed calendar month: ${report?.drought.ending_month || '—'}`}>
-          <div className="spi-rows">{[3, 6, 12].map(scale => { const spi = report?.drought.area.spi.results.find(r => r.timescale_months === scale); return <div className="spi-row" key={scale}><span><small>SPI-{scale} · {scale === 3 ? 'SHORT' : scale === 6 ? 'MEDIUM' : 'LONG'} TERM</small><strong style={{ color: categoryColor(spi?.spi_usdm_category) }}>{loading ? '…' : number(spi?.spi, 2)}</strong></span><div><b>{isNumber(spi?.spi) ? `${statusLabel(spi.status)} · ${spi.spi_usdm_description}` : statusLabel(spi?.status)}</b><p>{spi ? `${spi.historical_windows} baseline windows (${report.drought.area.spi.recommended_historical_windows} recommended) · ${number(spi.day_coverage_pct, 1)}% days · ${number(spi.record_coverage_pct, 1)}% station-days · baseline ${number(spi.baseline_mean_station_coverage_pct, 1)}% station-days` : 'Awaiting database report'}</p></div>{isNumber(spi?.spi) && <span className="severity amber-severity">{spi.spi_usdm_category === 'None' ? 'OK' : spi.spi_usdm_category}</span>}</div>; })}</div>
-          <p className="method-note"><Icon name="info" />Provisional SPI uses available daily means and at least two distinct positive historical samples. Thirty baseline years are recommended. Partial records and changing station membership affect results; these are not official drought designations.</p>
+        <Panel className="spi-panel" title="SPI precipitation anomalies" subtitle={`Assessment ${dates.assessment_date} | all windows end ${dates.end}`}>
+          <div className="spi-rows">{[3, 6, 12].map(scale => { const spi = report?.drought.area.spi.results.find(r => r.timescale_months === scale); return <div className="spi-row" key={scale}><span><small>SPI-{scale} · {scale === 3 ? 'SHORT' : scale === 6 ? 'MEDIUM' : 'LONG'} TERM</small><strong style={{ color: categoryColor(spi?.spi_usdm_category) }}>{loading ? '…' : number(spi?.spi, 2)}</strong></span><div><b>{isNumber(spi?.spi) ? `${statusLabel(spi.status)} · ${spi.spi_usdm_description}` : statusLabel(spi?.status)}</b><p>{spi ? `${spi.start_date}  |  ${spi.end_date}  |  Matched percentile ${number(spi.empirical_percentile, 1)}% (${spi.percentile_usdm_category || 'unavailable'})  |  ${spi.historical_windows} baseline windows (${report.drought.area.spi.recommended_historical_windows} recommended) · ${number(spi.day_coverage_pct, 1)}% days · ${number(spi.record_coverage_pct, 1)}% station-days · baseline ${number(spi.baseline_mean_station_coverage_pct, 1)}% station-days` : 'Awaiting database report'}</p></div>{isNumber(spi?.spi) && <span className="severity amber-severity">{spi.spi_usdm_category === 'None' ? 'OK' : spi.spi_usdm_category}</span>}</div>; })}</div>
+          <p className="method-note"><Icon name="info" />Provisional SPI uses available daily means and at least two distinct positive historical samples. Thirty baseline years are recommended. Partial records and changing station membership affect results; these are not official drought designations. Daily data end Monday at midnight Samoa, one hour before Tuesday's 12:00 UTC USDM cutoff.</p>
         </Panel>
         <Panel className="trend-panel" title="Total rainfall trend" subtitle="Accumulated available daily means over the reporting window." badge="Cumulative"><div className="trend-summary"><strong>{number(report?.rainfall.total_rainfall_mm)} <em>mm</em></strong></div><div className="chart">{report ? <TrendChart points={report.rainfall.points} /> : fallback}</div><p className="panel-footnote">{coverageLabel(report?.rainfall)} · Accumulates available daily means; missing rainfall is not estimated.</p></Panel>
-        <Panel className="outlook-panel" title="Weekly rainfall reference" subtitle="Observed trailing seven-day totals; no forecasts." badge={`${number(report?.weekly.threshold_mm, 0)} mm`}><div className="weeks">{report ? <WeeklyBars weeks={report.weekly.weeks} /> : fallback}</div><div className="chart-legend week-legend"><span><i className="dot teal-dot" />At/above reference</span><span><i className="dot amber-dot" />Below reference</span><span><i className="dot gray-dot" />Partial / missing</span></div><div className="outlook-note"><span className="small-icon amber"><Icon name="sun" /></span><div><b>Coverage before interpretation</b><p>{report ? `${belowWeeks} complete weeks below reference; ${report.weekly.weeks.filter(w => w.status !== 'ok').length} weeks have partial or unknown completeness.` : 'Awaiting weekly records.'}</p></div></div></Panel>
-        <Panel className="percentile-panel" title="Historical rainfall percentile" subtitle="Available daily means within matched 1991–2020 windows." badge={isNumber(comparison?.percentile) ? `${number(comparison.percentile, 0)}th percentile` : 'Percentile unavailable'}><div className="percentile-summary"><strong>{number(comparison?.analysis_mean_mm_per_day)} <em>mm/day</em></strong></div><div className="chart">{report ? <PercentileChart historical={report.historical} /> : fallback}</div><div className="chart-legend"><span><i className="square-key teal-fill" />Current period</span><span><i className="square-key gray-fill" />Historical windows</span></div><p className="panel-footnote">{comparison ? `${comparison.historical_windows} baseline windows · ${number(comparison.day_coverage_pct, 1)}% observed days · ${number(comparison.record_coverage_pct, 1)}% station-days · baseline ${number(comparison.baseline_mean_station_coverage_pct, 1)}% station-days · Provisional percentile compares daily means. ${deficitText}` : 'Waiting for matched baseline data.'}</p></Panel>
+        <Panel className="outlook-panel" title="Weekly calculated drought status" subtitle="Tuesday assessments  |  provisional SPI-3 equivalents"><div className="weeks">{report ? <WeeklyBars weeks={report.weekly.weeks} /> : fallback}</div><div className="outlook-note"><span className="small-icon amber"><Icon name="sun" /></span><div><b>Coverage before interpretation</b><p>Each status uses a rolling 3-month window ending Monday. Rainfall and coverage below each status describe its seven-day reporting week; hover for analysis coverage.</p></div></div></Panel>
+        <Panel className="percentile-panel" title="Historical rainfall percentile" subtitle={`SPI-3 window: ${comparison?.start_date || '-'} to ${comparison?.end_date || '-'} | baseline 1991-2020`} badge={isNumber(comparison?.percentile) ? `${number(comparison.percentile, 0)}th percentile` : 'Percentile unavailable'}><div className="percentile-summary"><strong>{number(comparison?.analysis_mean_mm_per_day)} <em>mm/day</em></strong></div><div className="chart">{report ? <PercentileChart historical={report.historical} /> : fallback}</div><div className="chart-legend"><span><i className="square-key teal-fill" />Current period</span><span><i className="square-key gray-fill" />Historical windows</span></div><p className="panel-footnote">{comparison ? `${comparison.historical_windows} baseline windows · ${number(comparison.day_coverage_pct, 1)}% observed days · ${number(comparison.record_coverage_pct, 1)}% station-days · baseline ${number(comparison.baseline_mean_station_coverage_pct, 1)}% station-days · Provisional percentile compares daily means. ${deficitText}` : 'Waiting for matched baseline data.'}</p></Panel>
         <Panel className="attention-panel" title="Rainfall at each station" subtitle="Measured totals, confirmed dry runs, and data coverage." badge="Selected stations"><div className="attention-table">{report ? <StationRows stations={rows} /> : fallback}</div><div className="attention-footnote">Relative priorities: <strong>{priorities.length ? priorities.map(code => stationNames[code] || code).join(', ') : 'Unavailable for this window'}</strong><span className="subtle">Backend rankings use complete comparable totals and dry-run coverage.</span></div></Panel>
         <Panel className="comparison-panel" title="Station comparison" subtitle="Available reporting-period accumulations; coverage varies." badge="mm"><div className="chart">{report ? <ComparisonChart stations={rows} /> : fallback}</div><p className="panel-footnote">Totals include partial observations. Compare record coverage and sampling completeness before comparing stations.</p></Panel>
         <article className={`panel alerts-panel ${alertHighlight ? 'highlight' : ''}`} id="alerts"><div className="panel-heading"><div><h2>Alerts & insights</h2><p>Coverage and relative station priorities from the analysis.</p></div><span className="badge neutral">{report?.alerts.insights.length ?? '—'} insights</span></div>{!report ? fallback : report.alerts.insights.length ? report.alerts.insights.map(insight => <div className="alert-item" key={insight.code}><span className={`small-icon ${insight.severity === 'info' ? 'blue' : 'amber'}`}><Icon name={insight.severity === 'info' ? 'info' : 'warning'} /></span><div><strong>{insight.title}{isNumber(insight.value) ? ` · ${number(insight.value)}` : ''}</strong><p>{insight.message}</p>{insight.station_codes.length > 0 && <p>{insight.station_codes.map(code => stationNames[code] || code).join(', ')}</p>}</div></div>) : <Empty>No additional rule-based insights for this period.</Empty>}</article>
@@ -139,7 +142,7 @@ export default function App() {
       {report && <details className="report-notices"><summary>Scope, methods & data limitations</summary>{report.metadata.notices.map(notice => <p key={notice}>{notice}</p>)}{report.overview.metrics.filter(m => m.observed_days !== null).map(m => <p key={m.code}><strong>{m.label}:</strong> {m.note} {m.expected_stations !== null ? `${m.contributing_stations}/${m.expected_stations} stations.` : ''}</p>)}</details>}
       <footer className="page-footer"><span><span className="footer-mark">◈</span> American Samoa · Station observations</span><span>Database-backed observations</span></footer>
     </main>
-    <dialog id="date-dialog" ref={dateDialog} aria-labelledby="date-dialog-title"><form method="dialog" key={`${dates.start}/${dates.end}`} onSubmit={applyDates}><div className="dialog-heading"><span className="small-icon blue"><Icon name="calendar" /></span><h2 id="date-dialog-title">Reporting window</h2><button className="icon-button" value="cancel" aria-label="Close dialog">×</button></div><p>Choose completed local dates for the database report.</p><label>Start date<input type="date" name="start" defaultValue={dates.start} min="1900-01-01" max={completedLocalDate()} required /></label><label>End date<input type="date" name="end" defaultValue={dates.end} min="1900-01-01" max={completedLocalDate()} required /></label><p className="date-error" role="alert">{dateError}</p><div className="dialog-actions"><button className="control" value="cancel">Cancel</button><button className="primary-button" id="apply-dates" value="apply">Load report</button></div></form></dialog>
+    <dialog id="date-dialog" ref={dateDialog} aria-labelledby="date-dialog-title"><form method="dialog" key={`${dates.start}/${dates.end}`} onSubmit={applyDates}><div className="dialog-heading"><span className="small-icon blue"><Icon name="calendar" /></span><h2 id="date-dialog-title">Assessment week</h2><button className="icon-button" value="cancel" aria-label="Close dialog">×</button></div><p>Choose a Tuesday assessment. All indicators use completed local days through the preceding Monday.</p><label>Tuesday assessment date<input type="date" name="assessment" defaultValue={dates.assessment_date} min="1900-01-09" max={assessmentDates().assessment_date} required /></label><p className="date-error" role="alert">{dateError}</p><div className="dialog-actions"><button className="control" value="cancel">Cancel</button><button className="primary-button" id="apply-dates" value="apply">Load report</button></div></form></dialog>
     <div className={`toast ${toast ? 'visible' : ''}`} role="status" aria-live="polite">{toast}</div>
   </>;
 }

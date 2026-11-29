@@ -29,6 +29,10 @@ class VariableOut(BaseModel):
 
 
 class ReportMetadata(BaseModel):
+    assessment_date: date | None = None
+    assessment_cutoff_utc: datetime | None = None
+    daily_data_cutoff_utc: datetime | None = None
+    cutoff_lag_hours: int | None = None
     start_date: date
     end_date: date
     days: int
@@ -93,6 +97,8 @@ class RainfallOut(Coverage):
 
 
 class SPIResult(Coverage):
+    empirical_percentile: FiniteFloat | None = None
+    percentile_usdm_category: str | None = None
     timescale_months: Literal[3, 6, 12]
     start_date: date
     end_date: date
@@ -225,6 +231,13 @@ class HistoricalOut(BaseModel):
 
 
 class WeekOut(Coverage):
+    assessment_date: date | None = None
+    spi_3: FiniteFloat | None = None
+    calculated_category: str | None = None
+    empirical_percentile: FiniteFloat | None = None
+    analysis_start_date: date | None = None
+    analysis_end_date: date | None = None
+    analysis_record_coverage_pct: FiniteFloat | None = None
     start_date: date
     end_date: date
     rainfall_mm: FiniteFloat | None

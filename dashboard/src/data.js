@@ -73,3 +73,18 @@ export function mapCoordinates(stations) {
   return usable.map(s => ({ ...s, x: 45 + (s.longitude - lonMin) / (lonMax - lonMin) * 510,
     y: 30 + (latMax - s.latitude) / (latMax - latMin) * 190 }));
 }
+
+
+export function assessmentDates(day, now = new Date()) {
+  let selected;
+  if (day) selected = new Date(`${day}T12:00:00Z`);
+  else {
+    selected = new Date(now);
+    selected.setUTCHours(12, 0, 0, 0);
+    selected.setUTCDate(selected.getUTCDate() - (selected.getUTCDay() + 5) % 7);
+    if (selected > now) selected.setUTCDate(selected.getUTCDate() - 7);
+  }
+  if (!Number.isFinite(selected.getTime()) || selected.getUTCDay() !== 2 || selected > now) throw new Error('Choose a Tuesday whose 12:00 UTC cutoff has passed.');
+  const iso = offset => new Date(selected.getTime() + offset * 86400000).toISOString().slice(0, 10);
+  return { start: iso(-7), end: iso(-1), assessment_date: iso(0) };
+}
