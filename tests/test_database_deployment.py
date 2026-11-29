@@ -68,6 +68,9 @@ def test_compose_resolves_independent_admin_and_ordered_import_jobs(tmp_path):
     assert rag['environment']['RAG_CORPUS_ROOT'] == '/app/knowledge_base/referenced_papers'
     assert any(v['target'] == '/app/knowledge_base/referenced_papers' and v['read_only'] for v in rag['volumes'])
     assert services['mcp']['depends_on']['rag-init']['condition'] == 'service_completed_successfully'
+    assert services['mcp']['ports'][0]['host_ip'] == '127.0.0.1'
+    assert services['mcp']['ports'][0]['target'] == 8001
+    assert services['mcp']['healthcheck']['test'][-1] == 'ai_drought_agent.mcp_server.health'
     assert services['api']['depends_on']['mcp']['condition'] == 'service_healthy'
     assert services['api']['environment']['MCP_SERVER_URL'] == 'http://mcp:8001/mcp'
     assert services['api']['environment']['DB_HOST'] == 'db'

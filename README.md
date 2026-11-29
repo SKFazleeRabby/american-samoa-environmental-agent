@@ -99,8 +99,15 @@ follow-ups. Responses include Markdown answers and Plotly figures. See the
 [chat API examples and session behavior](src/api/README.md#agent-chat).
 `docker compose up -d --build` starts the API and its internal MCP dependency after
 database/RAG initialization; the default API URL is `http://127.0.0.1:8000`.
+Compose also publishes that same MCP service at `http://localhost:8001/mcp` for
+host-run chat and evaluation scripts. Do not start a separate Python MCP server
+while Compose is running. `MCP_PORT` changes the localhost port; update the host
+`MCP_SERVER_URL` to match. The API keeps using `http://mcp:8001/mcp` internally.
+MCP readiness checks verify the required tool registry, including retrieval,
+availability, observation samples and station comparisons, rather than just an
+open port. Check it with `python -m ai_drought_agent.mcp_server.health`.
 
-Start the MCP server in one terminal:
+For development without the Compose MCP service, start the MCP server in one terminal:
 
 ```sh
 uv run python -m ai_drought_agent.mcp_server.server
