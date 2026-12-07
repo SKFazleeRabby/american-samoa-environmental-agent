@@ -1,5 +1,5 @@
 from datetime import date
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -22,6 +22,9 @@ class VisualizationAnswer(BaseModel):
     end_date: date
     variables: list[str]
     visualizations: list[PlotlyVisualization]
+    kind: Literal['observations', 'availability'] = 'observations'
+    station_codes: list[str] = Field(default_factory=list)
+    notes: list[str] = Field(default_factory=list)
 
 
 class VisualizationUnavailable(BaseModel):

@@ -22,7 +22,7 @@ from ai_drought_agent.app.config import model_factory
 from ai_drought_agent.app.config.model_factory import ModelFactory
 from ai_drought_agent.app.config.settings import settings
 from ai_drought_agent.app.database.models import Base, Observation, Station, Variable
-from ai_drought_agent.app.database.repositories import observation_repository
+from ai_drought_agent.app.database.repositories import observation_repository, station_repository, variable_repository
 from ai_drought_agent.app.graph import nodes
 from ai_drought_agent.app.graph.activity import stream_graph_activity
 from ai_drought_agent.app.graph.workflow import graph
@@ -61,6 +61,8 @@ def station_data(monkeypatch):
         ))
         session.commit()
     monkeypatch.setattr(observation_repository, "database", SimpleNamespace(session=lambda: Session(engine)))
+    monkeypatch.setattr(station_repository, "database", SimpleNamespace(session=lambda: Session(engine)))
+    monkeypatch.setattr(variable_repository, "database", SimpleNamespace(session=lambda: Session(engine)))
     monkeypatch.setattr(server.stations, "get_all", lambda **_: [
         SimpleNamespace(code="Airport5101", status="active"), SimpleNamespace(code="Toa Ridge Wrcc", status="active"),
         SimpleNamespace(code="Missing", status="active"), SimpleNamespace(code="Empty", status="active"),
@@ -157,7 +159,11 @@ def test_availability_empty_summary_and_cadence(station_data):
         assert result['stations_without_records'] == ['Empty']
 
 
-def test_explorer_delegates_availability_chart_and_emits_skill_events(station_data, monkeypatch):
+@pytest.mark.parametrize('question,chart_type', [
+    ('Draw data availability by year for each station.', 'bar'),
+    ('Draw a heatmap of available rainfall data by year for all stations', 'heatmap'),
+])
+def test_explorer_delegates_availability_chart_and_emits_skill_events(station_data, monkeypatch, question, chart_type):
     # Retrieve real fixture coverage once, then give those records to the visualization delegate.
     availability = server.get_data_availability(variable_code="precipitation", detail="yearly")
     rows = availability["rows"]
@@ -173,21 +179,58 @@ def test_explorer_delegates_availability_chart_and_emits_skill_events(station_da
     monkeypatch.setattr(nodes, "RouterAgent", lambda: SimpleNamespace(route=lambda _: RouteDecision(
         route="explore", intent="EXPLORE", visualization_required=True, rationale="Availability discovery.",
     )))
-    config = {"configurable": {"thread_id": "coverage-delegation"}}
+    config = {"configurable": {"thread_id": f"coverage-delegation-{chart_type}"}}
     activities = list(stream_graph_activity(
-        graph, {"messages": [("user", "Draw data availability by year for each station.")]}, config,
+        graph, {"messages": [("user", question)]}, config,
     ))
     assert {event["node"] for event in activities if event["activity"] == "skill"} >= {"explorer", "visualization"}
     result = graph.get_state(config).values
     figures = result["chat_answer"]["visualizations"]
     assert len(figures) == 1
-    assert any(0 in trace["y"] for trace in figures[0]["figure"]["data"])
+    traces = figures[0]['figure']['data']
+    assert traces[0]['type'] == chart_type
+    if chart_type == 'heatmap':
+        assert any(0 in values for values in traces[0]['z'])
+    else:
+        assert any(0 in trace['y'] for trace in traces)
+    assert result['messages'][-1].text == result['chat_answer']['content']
+
+
+def test_all_station_heatmap_over_1000_cells_uses_one_aggregate_query(station_data, monkeypatch):
+    with observation_repository.database.session() as session:
+        for station_id in range(10, 30):
+            session.add(Station(id=station_id, code=f'LongHistory{station_id}', name=f'Long history {station_id}',
+                                timezone='Pacific/Pago_Pago', category='weather'))
+            for year in (1966, 2026):
+                session.add(Observation(station_id=station_id, variable_id=1, value=1,
+                    interval_seconds=86400, local_date=date(year, 1, 1),
+                    observed_at=datetime(year, 1, 2), quality_flag='valid'))
+        session.commit()
+    monkeypatch.setattr(ModelFactory, 'get', Mock(return_value=ScriptedModel(responses=[AIMessage(content='unused')])))
+    monkeypatch.setattr(nodes, 'RouterAgent', lambda: SimpleNamespace(route=lambda _: RouteDecision(
+        route='explore', intent='EXPLORE', explore_operation='availability',
+        visualization_required=True, rationale='Yearly availability heatmap')))
+    station_data.clear()
+    config = {'configurable': {'thread_id': 'large-yearly-heatmap'}}
+    events = list(stream_graph_activity(graph, {'messages': [('user',
+        'Draw a heatmap of available rainfall data by year for all stations')]}, config))
+    result = graph.get_state(config).values
+    assert result['availability_result']['status'] == 'ok'
+    assert len(result['availability_result']['rows']) > 1000
+    trace = result['chat_answer']['visualizations'][0]['figure']['data'][0]
+    assert trace['type'] == 'heatmap'
+    assert trace['x'] == list(range(1966, 2027))
+    index = next(i for i, label in enumerate(trace['y']) if label.startswith('LongHistory10 /'))
+    assert trace['z'][index] == [1] + [0] * 59 + [1]
+    assert sum('GROUP BY' in statement for statement in station_data) == 1
+    assert sum(event['activity'] == 'tool' and event['node'] == 'get_data_availability' for event in events) == 1
+    assert '| Station' not in result['chat_answer']['content']
 
 
 def test_model_transports_are_closed_before_each_invocation_loop_exits(monkeypatch):
     created = []
     class Transport:
-        def __init__(self):
+        def __init__(self, **kwargs):
             self.owner = asyncio.get_running_loop()
             self.closed = False
             created.append(self)
@@ -234,8 +277,8 @@ def test_openai_model_can_run_on_two_consecutive_event_loops(monkeypatch):
             }}],
         })
 
-    def new_client():
-        client = DefaultAsyncHttpxClient(transport=httpx.MockTransport(handler))
+    def new_client(**kwargs):
+        client = DefaultAsyncHttpxClient(transport=httpx.MockTransport(handler), **kwargs)
         created.append(client)
         return client
 

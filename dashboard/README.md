@@ -12,7 +12,31 @@ the historical chart uses the SPI-3 window. See
 
 Follow the professor's direction in [AGENTS.md](AGENTS.md) for every UI change: sparse, practical screens for weather and hydrology staff. Data, dates, units, coverage, and working downloads take priority. Use restrained colors and plain controls; avoid decorative cards, promotional copy, gradients, heavy shadows, or animated effects.
 
-Explorer results open to **Data**. **Chart** is a secondary view; station statistics and methods are available in an expandable section. The weekly variable inventory is a table, and selecting a variable queries its records directly. Shared styling for Dashboard, Data Explorer, and AI Analyst is in `workspace.css`.
+Explorer follows the supplied Data Explorer design reference: weekly condition cards, an inline question composer, and a results area with answer, chart, and station statistics together. Detailed records open from the **Data** disclosure; methodology and the variable/station catalog remain expandable. `explorer-design.css` styles this view; the shared shell is in `workspace.css` and `dashboard.css`.
+
+The dashboard follows the supplied American Samoa design reference: a teal sidebar,
+condition cards, and a responsive grid for the map, SPI, rainfall, station table,
+weekly assessments, and insights. `dashboard.css` defines this presentation and
+the shared sidebar. On mobile, the sidebar opens with the navigation button.
+Reports opens an expandable section with station comparisons and observation
+times. Dashboard exports, the reset row, and the coverage notice row are omitted;
+date and assessment-station filters share the header. The date control opens two
+calendars with keyboard day navigation and a 366-day limit. Coverage icons reveal
+help on hover, keyboard focus, or tap. `dashboard-refinements.css` styles these
+controls.
+
+The filter uses the default assessment network returned by the API. The map shows
+only selected members of that network. Its coastline and coordinates remain
+geographic; extrusion, lighting, and surface texture provide illustrative relief
+rather than measured elevation.
+
+Historical rainfall is sorted by magnitude, including the current observation.
+Percentile condition colors and SPI help link to the
+[USDM classification reference](https://droughtmonitor.unl.edu/About/AbouttheData/DroughtClassification.aspx).
+These are provisional indicator equivalents, not official designations. The
+station baseline card compares available daily means over the API's SPI-3 window,
+not the separate selected observation range. Missing baselines and fewer than two
+historical windows are labeled insufficient rather than ranked.
 
 ## Start both services
 
@@ -82,10 +106,14 @@ Open the URL printed by Vite, usually http://127.0.0.1:5173/. FastAPI documentat
 
 ## Data Explorer
 
-Open `#explorer` using the header's **Data Explorer** button. The React implementation follows `data-explorer-prototype.html`: a current-week inventory, monitoring map and registry, exploration history, and a floating natural-language composer. It uses live database observations; the prototype's synthetic measurements and responses are not included.
+Open `#explorer` from the sidebar or workspace header. The page follows the supplied design image and uses live observations, not its example measurements. The overview strip shows station-summed rainfall and actual coverage for the selected overview period. The two-calendar overview control reloads these summaries and sets the overview download dates. It never provides chat context or changes after a chat response. Chat dates come from the question, then prior successful chat scope (including restored queries), then the latest available seven completed observation days for the requested station/variable.
 
-- The complete variable catalog appears automatically. The current week uses Monday through the last completed local day in `Pacific/Pago_Pago`; Monday morning can have zero completed current-week days. Unsupported station-variable pairs are excluded from coverage denominators. Active stations appear on the map by default; **Include inactive** adds historical stations to the map and registry.
-- Ask, for example, `Compare rainfall at Aasu and Afono over the last 30 days`, `Show average temperature this week`, or `Show the relationship between temperature and humidity`. Common requests resolve against the catalog; other wording uses the backend's existing LangChain `ModelFactory` and structured selection output. Provider credentials remain on the backend. Unsupported or ambiguous requests surface an error or clarification.
+Successful queries display answer, chart and station summary together. Detailed data retains pagination, row-size selection and complete CSV export. Unsupported station-variable pairs are omitted from chart legends and the summary table; the query and export scope remain unchanged. **Browse variables & stations** opens the full inventory, geographic station picker and inactive-station controls. The floating **Chat** button opens AI Analyst.
+
+**Save query** stores the successful question and canonical scope on this device (up to 20 saved queries). Restoring one fills the composer; it does not run automatically. **Share** creates a link containing the question and filters, not observations; recipients need access to the application and run it for fresh data. Malformed saved/shared scopes are ignored, and storage or clipboard failures are shown. No backend changes or new endpoints are required.
+
+- The complete variable catalog appears automatically. The initial overview covers the latest seven available completed local observation days in `Pacific/Pago_Pago`. Explicit phrases such as `this week` in chat retain their calendar meaning. Unsupported station-variable pairs are excluded from coverage denominators. Active stations appear on the map by default; **Include inactive** adds historical stations to the map and registry.
+- Ask, for example, `Compare rainfall at Aasu and Afono over the last 30 days`, `Show average temperature this week`, or `Show the relationship between temperature and humidity`. Common requests resolve against the catalog; other wording uses the backend's existing LangChain `ModelFactory` and structured selection output. Provider credentials remain on the backend. Model planning uses low reasoning, a 2,048-token generation limit, a 20-second transport timeout and no automatic retries. Unrecognized time phrasing is sent to the model rather than silently treated as a whole month; ambiguous or unsupported requests surface a clarification. Planning logs record elapsed time and exception/status types without credentials or question text.
 - Each successful response retains its canonical station/variable/date scope. Follow-ups inherit that scope, while newly selected or explicitly mentioned stations can change it. History remains in memory across workspace view switches and clears on page reload. Canceling prevents a stale response from updating the UI; an in-progress server database query can continue until its bounded timeout.
 - Responses contain a summary, station summary table, detailed methodology, interactive line/bar/comparison charts (scatter for paired-variable queries), and a paginated detailed table. Chart legend visibility is independent of table/export scope. Missing daily values are never filled with zero.
 - Result exports use the successful query scope and include **every matching row**. The independent **Download data** drawer selects stations, variables, dates, daily/weekly/monthly resolution, and CSV without a conversation. Its debounced server preview reports row counts and missing/partial periods. Downloads remain disabled while the selection is invalid or its preview is outdated.

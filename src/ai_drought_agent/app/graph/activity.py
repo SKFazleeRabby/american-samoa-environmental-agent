@@ -42,6 +42,14 @@ class ToolActivityMiddleware(AgentMiddleware):
 
 
 def stream_graph_activity(graph, inputs: dict, config: dict) -> Iterator[ActivityEvent]:
+    from ai_drought_agent.app.config.tracing import workflow_tracing
+
+    session_id = config.get('configurable', {}).get('thread_id')
+    with workflow_tracing('cli', session_id):
+        yield from _stream_graph_activity(graph, inputs, config)
+
+
+def _stream_graph_activity(graph, inputs: dict, config: dict) -> Iterator[ActivityEvent]:
     """Expose a sanitized activity trace from the outer graph and its subgraphs."""
     for namespace, mode, payload in graph.stream(
         inputs, config=config, stream_mode=["custom", "updates"], subgraphs=True,

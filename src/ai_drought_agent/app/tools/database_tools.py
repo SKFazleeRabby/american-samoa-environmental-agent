@@ -5,6 +5,7 @@ from ai_drought_agent.app.database.repositories.variable_repository import Varia
 from ai_drought_agent.app.database.repositories.observation_repository import ObservationRepository
 from ai_drought_agent.app.services.observation_preview import observation_preview
 from ai_drought_agent.app.services.station_analysis_service import StationAnalysisService
+from ai_drought_agent.app.services.availability_metrics import AvailabilityMetric
 
 
 stations = StationRepository(analysis=True)
@@ -77,8 +78,10 @@ def station_resolver(station_code: str) -> str:
         "gml smo": "Gml Smo"
     }
 
-    code = station_code.strip().lower()
-    return STATION_ALIASES.get(code, code)
+    original = station_code.strip()
+    code = original.casefold()
+    canonical = {value.casefold(): value for value in STATION_ALIASES.values()}
+    return STATION_ALIASES.get(code, canonical.get(code, original))
 
 @tool
 def list_variables() -> list[dict]:
@@ -100,23 +103,27 @@ def get_observations(station_code: str, variable_code: str, start: str, end: str
 
 @tool
 def get_data_availability(station_codes: list[str] | None = None, variable_code: str | None = None,
-                          detail: Literal['summary', 'bounds', 'cadence', 'yearly'] = 'summary', offset: int = 0, limit: int = 100) -> dict:
+                          detail: Literal['summary', 'bounds', 'cadence', 'yearly'] = 'summary', offset: int = 0, limit: int = 100, include_days: bool = False) -> dict:
     """Get compact recorded date bounds by default. Filter rainfall with variable_code='precipitation'.
     first_date/last_date cover the entire selected scope, not just this page; bounds do not imply no gaps.
     Use detail='bounds' for earliest/latest recorded dates only, without per-station inventories.
     Use detail='cadence' for daily/hourly/subdaily sampling questions, without annual or station inventories.
     Request detail='yearly' only for annual counts or availability charts. Follow next_offset for more rows.
     Responses contain at most 100 rows; narrow station/variable filters before requesting yearly detail.
+    Set include_days=True with yearly detail for distinct-day availability percentages.
     """
     if station_codes is None:
         station_codes = [station.code for station in stations.get_all(category="all", status="all")]
-    return StationAnalysisService(observations).availability(station_codes, variable_code, detail, offset, limit)
+    return StationAnalysisService(observations).availability(station_codes, variable_code, detail, offset, limit, include_days=include_days)
 
 
 @tool(response_format="content_and_artifact")
-def visualize_availability(rows: list[dict]) -> tuple[str, dict]:
-    """Delegate a coverage chart to VisualizationAgent using exact get_data_availability rows."""
+def visualize_availability(rows: list[dict], kind: Literal['bar', 'line', 'heatmap'] = 'bar',
+                           metric: AvailabilityMetric = 'records', station_codes: list[str] | None = None) -> tuple[str, dict]:
+    """Render exact availability rows. Percent metrics require include_days=True evidence.
+    Choose records, available_percent or missing_percent and the requested chart kind.
+    """
     from ai_drought_agent.app.agents.visualization_agent import VisualizationAgent
 
-    chart = VisualizationAgent.availability_figure(rows)
+    chart = VisualizationAgent.availability_figure(rows, kind=kind, metric=metric, station_codes=station_codes)
     return "The availability chart is attached to the discovery answer.", chart.model_dump(mode="json")

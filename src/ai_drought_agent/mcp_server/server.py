@@ -167,6 +167,8 @@ def get_longest_dry_spell(station_code: str, start_date: date, end_date: date, t
 def compare_historical_rainfall(station_code: str, start_date: date, end_date: date) -> dict:
     """Compare active-station rainfall over inclusive local dates to matching 1991–2020 windows.
 
+    Only for requested baseline/normal comparisons or drought assessments, not
+    ordinary observation retrieval or period totals. Past dates alone do not require this tool.
     Compare available daily rainfall means and report provisional percent-of-normal,
     empirical percentile, recorded rainfall sum, and current/baseline coverage.
     """
@@ -336,8 +338,10 @@ def _resolve_station_code(station_code: str) -> str:
         "gml smo": "Gml Smo"
     }
 
-    code = station_code.strip().lower()
-    return station_aliases.get(code, code)
+    original = station_code.strip()
+    code = original.casefold()
+    canonical = {value.casefold(): value for value in station_aliases.values()}
+    return station_aliases.get(code, canonical.get(code, original))
 
 @mcp.tool
 def list_variables() -> list[dict]:
@@ -366,6 +370,7 @@ def get_observation_sample(station_code: str, variable_code: str, start: str, en
     """Get a bounded observation sample over an ISO date-time range (end exclusive).
 
     For complete-period statistics, use a database summary tool or narrow the range.
+    Not a mandatory check after a summary already supplies the requested total and coverage.
     """
     return observation_preview(observations, station_code, variable_code, start, end)
 
@@ -407,15 +412,16 @@ def get_observation_samples(
 
 @mcp.tool
 def get_data_availability(station_codes: list[str] | None = None, variable_code: str | None = None,
-                          detail: str = 'summary', offset: int = 0, limit: int = 100) -> dict:
+                          detail: str = 'summary', offset: int = 0, limit: int = 100, include_days: bool = False) -> dict:
     """Get compact coverage; use detail='bounds' for earliest/latest dates only,
     detail='cadence' for daily/hourly sampling,
     and detail='yearly' for annual counts and missing years.
     Filter rainfall with variable_code='precipitation'. Bounds span the full selection.
+    Set include_days=True with yearly detail for distinct-day percentages.
     Results are paginated at 100 rows; follow next_offset for further rows.
     """
     codes = _selected_station_codes(station_codes)
-    return StationAnalysisService(observations).availability(codes, variable_code, detail, offset, limit)
+    return StationAnalysisService(observations).availability(codes, variable_code, detail, offset, limit, include_days=include_days)
 
 
 @mcp.tool
@@ -426,7 +432,11 @@ def get_latest_observation(station_code: str, variable_code: str) -> dict | None
 
 @mcp.tool
 def summarize_variable(station_code: str, variable_code: str, start:str, end: str, aggregation: str = "mean") -> list[dict]:
-    """Aggregate one variable at one station over an ISO date range; aggregation is sum or mean."""
+    """Aggregate one variable at one station over an ISO date range; aggregation is sum or mean.
+
+    Use compare_station_rainfall for rainfall totals with daily deduplication and coverage.
+    Do not call this tool when the user only wants recorded observations.
+    """
     if aggregation not in ("sum", "mean"):
         raise ValueError("aggregation must be sum or mean")
 

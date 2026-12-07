@@ -1,5 +1,6 @@
 """Explorer HTTP endpoints reuse repositories, services, catalogs and model configuration."""
 import csv
+from datetime import date
 from io import StringIO
 from typing import Annotated
 
@@ -24,8 +25,8 @@ Service = Annotated[ExplorerService, Depends(get_explorer_service)]
 
 
 @router.get("/overview", response_model=ExplorerOverview)
-def overview(service: Service):
-    return service.overview()
+def overview(service: Service, start_date: date | None = None, end_date: date | None = None):
+    return service.overview(start_date, end_date)
 
 
 @router.post("/query", response_model=ExplorerReport)

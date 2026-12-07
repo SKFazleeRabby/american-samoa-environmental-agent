@@ -40,7 +40,7 @@ class AnalysisChartRequest(BaseModel):
 
 class AnalysisDraft(AnalysisContent):
     charts: list[AnalysisChartRequest] = Field(
-        description="One or more charts supported by the answer tables, or an empty list if no values can be plotted."
+        description="Charts requested by the user and supported by the answer tables; otherwise an empty list."
     )
 
 

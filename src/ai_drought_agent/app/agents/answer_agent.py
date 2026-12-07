@@ -88,13 +88,21 @@ class AnswerAgent:
             return ChatAnswer(content=content, visualizations=schema.visualizations)
 
         if isinstance(schema, VisualizationAnswer):
+            if schema.kind == 'availability':
+                return ChatAnswer(
+                    content=(f"Recorded data availability by year for {', '.join(schema.variables)} across "
+                             f"{len(schema.station_codes)} selected stations, from {schema.start_date} through {schema.end_date}."
+                             + ('\n\n' + '\n'.join(schema.notes) if schema.notes else '')),
+                    visualizations=schema.visualizations,
+                )
             variables = " and ".join(schema.variables)
             period = (
                 f"on {schema.start_date:%B %d, %Y}" if schema.start_date == schema.end_date
                 else f"from {schema.start_date:%B %d, %Y} through {schema.end_date:%B %d, %Y}"
             )
             return ChatAnswer(
-                content=f"Here’s the chart for {variables} at **{schema.station_code}** {period}.",
+                content=f"Here’s the chart for {variables} at **{schema.station_code}** {period}."
+                        + ('\n\n' + '\n'.join(schema.notes) if schema.notes else ''),
                 visualizations=schema.visualizations,
             )
 

@@ -1,4 +1,4 @@
-from pydantic import AliasChoices, Field, SecretStr, model_validator
+from pydantic import AliasChoices, Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from ai_drought_agent.app.database.configuration import connection_url
 
@@ -10,14 +10,38 @@ class Settings(BaseSettings):
     openai_api: SecretStr
     claude_api: SecretStr
     gemini_api: SecretStr
-    model_provider: str
+    model_provider: str = 'jetstream'
+    low_model_provider: str = ''
+    medium_model_provider: str = ''
+    high_model_provider: str = ''
     low_model: str
     medium_model: str
     high_model: str
+    jetstream_rpm: int = Field(default=12, ge=0)
+    jetstream_tpm: int = Field(default=120000, ge=0)
+    openai_rpm: int = Field(default=12, ge=0)
+    openai_tpm: int = Field(default=120000, ge=0)
+    ollama_rpm: int = Field(default=0, ge=0)
+    ollama_tpm: int = Field(default=0, ge=0)
+    llm_max_output_tokens: int = Field(default=4096, ge=1)
+    llm_max_retries: int = Field(default=3, ge=0, le=10)
+    llm_retry_initial_seconds: float = Field(default=2, gt=0)
+    llm_retry_max_seconds: float = Field(default=60, gt=0)
+    llm_max_queue_seconds: float = Field(default=180, gt=0)
+    langsmith_tracing: bool = False
+    langsmith_api_key: SecretStr = SecretStr('')
+    langsmith_endpoint: str = 'https://api.smith.langchain.com'
+    langsmith_project: str = 'ai-drought-agent'
+    langsmith_agent_id: str = ''
+    langsmith_agent_environment: str = 'local'
+    langsmith_workspace_id: str = ''
+    langsmith_tracing_sampling_rate: float = Field(default=1.0, ge=0, le=1)
+    langsmith_hide_inputs: bool = False
+    langsmith_hide_outputs: bool = False
     router_effort: str = "low"
     normalizer_effort: str = "low"
     planner_effort: str = "medium"
-    explore_effort:str = "medium"
+    explore_effort: str = "low"
     analytics_effort: str = "medium"
     answer_effort: str = "medium"
     judge_effort: str = "medium"
@@ -52,8 +76,15 @@ class Settings(BaseSettings):
     analysis_excluded_stations: str = 'Gml Smo'
     model_config = SettingsConfigDict(
         env_file=".env",
-        env_file_encoding="utf-8", extra="ignore"
+        env_file_encoding="utf-8", extra="ignore", hide_input_in_errors=True
     )
+
+    @field_validator('model_provider', mode='before')
+    @classmethod
+    def default_model_provider(cls, value):
+        if value is None or (isinstance(value, str) and not value.strip()):
+            return 'jetstream'
+        return value
 
     @model_validator(mode='after')
     def resolve_database(self):

@@ -48,6 +48,22 @@ class ExplorerRepository:
         with self.session_factory() as session:
             return [dict(row) for row in session.execute(statement).mappings()]
 
+    def latest_completed_date(self, stations, variables, before):
+        statement = (select(func.max(Observation.local_date)).select_from(Observation)
+                     .join(Station).join(Variable)
+                     .where(Station.code.in_(stations), Variable.code.in_(variables),
+                            Observation.local_date < before, Observation.recorded()))
+        with self.session_factory() as session:
+            # Prune Timescale chunks for the usual recent-data case; retain an
+            # unrestricted fallback so stale stations still use their latest data.
+            from datetime import timedelta
+            recent = before - timedelta(days=30)
+            latest = session.scalar(statement.where(Observation.local_date >= recent,
+                                    *timestamp_envelope(recent, before)))
+            if latest is not None:
+                return latest
+            return session.scalar(statement)
+
     def latest_measurement(self, stations):
         statement = (select(func.max(Observation.observed_at)).select_from(Observation).join(Station)
                      .where(Station.code.in_(stations), Observation.usable(),

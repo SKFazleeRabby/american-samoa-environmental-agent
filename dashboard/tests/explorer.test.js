@@ -1,9 +1,34 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { downloadExplorerData, exploreData, loadExplorerPage, previewExplorerExport } from '../src/explorerApi.js';
+import { downloadExplorerData, exploreData, loadExplorerOverview, loadExplorerPage, previewExplorerExport } from '../src/explorerApi.js';
 
 const scope = { start_date: '2025-01-01', end_date: '2025-01-03', station_codes: ['aasu_uh'], variable_codes: ['precipitation'], resolution: 'daily', chart_type: 'line' };
 const jsonResponse = body => new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } });
+
+test('overview period loads summary data while fresh chat sends no date context', async () => {
+  const dates = {start:'2025-12-01',end:'2025-12-31'};
+  await loadExplorerOverview({dates,fetchImpl:async url=>{
+    const query = new URL(url,'http://localhost').searchParams;
+    assert.equal(query.get('start_date'),dates.start);
+    assert.equal(query.get('end_date'),dates.end);
+    return jsonResponse({stations:[],variables:[],summaries:[],reporting_station_codes:[]});
+  }});
+  await exploreData('show rainfall',null,null,{fetchImpl:async (url,init)=>{
+    assert.equal(JSON.parse(init.body).context,null);
+    return jsonResponse({scope,summary_table:[],chart_data:[],data:{rows:[]},variables:[],stations:[]});
+  }});
+});
+
+test('Explorer timeouts identify the Explorer instead of blaming dashboard station count', async () => {
+  const fetchImpl = (url, { signal }) => new Promise((resolve, reject) => {
+    signal.addEventListener('abort', () => reject(new DOMException('Cancelled', 'AbortError')), { once: true });
+  });
+  await assert.rejects(exploreData('rainfall in December 2025', scope, null, { fetchImpl, timeoutMs: 5 }), error => {
+    assert.match(error.message, /Data Explorer request timed out/);
+    assert.doesNotMatch(error.message, /fewer stations/);
+    return true;
+  });
+});
 
 test('follow-ups send the successful scope and an independently selected station to the server', async () => {
   const report = { scope, summary_table: [], chart_data: [], data: { rows: [] }, stations: [], variables: [] };

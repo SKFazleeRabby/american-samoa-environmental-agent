@@ -6,6 +6,7 @@ from ai_drought_agent.app.config.settings import settings
 from ai_drought_agent.app.config.station_policy import analysis_codes
 from ai_drought_agent.app.database.repositories.observation_repository import ObservationRepository
 from ai_drought_agent.app.services.drought_service import DroughtService
+from ai_drought_agent.app.services.availability_metrics import add_day_coverage, metric_notice
 from ai_drought_agent.app.validation.analysis_validator import AnalysisValidator
 
 
@@ -69,12 +70,31 @@ class StationAnalysisService:
         }
 
     def availability(self, station_codes: list[str] | None = None, variable_code: str | None = None,
-                     detail: Literal['summary', 'bounds', 'cadence', 'yearly'] = 'summary', offset: int = 0, limit: int = 100) -> dict:
+                     detail: Literal['summary', 'bounds', 'cadence', 'yearly'] = 'summary', offset: int = 0, limit: int = 100, *, include_days: bool = False) -> dict:
         if detail not in {'summary', 'bounds', 'cadence', 'yearly'} or offset < 0 or not 1 <= limit <= 100:
             raise ValueError('Use summary, bounds, cadence, or yearly detail, offset >= 0, and limit between 1 and 100.')
+        result = self.availability_snapshot(station_codes, variable_code, detail, include_days=include_days)
+        rows = result['rows']
+        result.update(rows=rows[offset:offset + limit], offset=offset,
+                      next_offset=offset + limit if offset + limit < len(rows) else None)
+        result['notice'] += ' Rows are paginated; use next_offset for additional rows.'
+        return result
+
+    def availability_snapshot(self, station_codes=None, variable_code=None, detail='summary', *, include_days=False) -> dict:
+        """Build one complete aggregate snapshot for in-process consumers.
+
+        Public MCP pagination remains in availability(); chart generation need not
+        repeat the same aggregate database query for every transport page.
+        """
+        if detail not in {'summary', 'bounds', 'cadence', 'yearly'}:
+            raise ValueError('Unsupported availability detail.')
         station_codes = analysis_codes(station_codes) if station_codes is not None else None
         variable = resolve_variable_code(variable_code) if variable_code is not None else None
-        records = self.observations.data_availability(station_codes, variable, by_year=detail == 'yearly')
+        if include_days and detail != 'yearly':
+            raise ValueError('Day percentages require yearly detail.')
+        records = self.observations.data_availability(
+            station_codes, variable, by_year=detail == 'yearly',
+            **({'include_days': True} if include_days else {}))
         if detail == 'bounds':
             rows = [{'first_date': min(row['first_date'] for row in records),
                      'last_date': max(row['last_date'] for row in records)}] if records else []
@@ -92,16 +112,18 @@ class StationAnalysisService:
             rows = records
         else:
             rows = self._yearly_availability(records)
+            if include_days:
+                rows = add_day_coverage(rows)
         dates = [row['first_date'] for row in records if row['first_date'] is not None]
         last_dates = [row['last_date'] for row in records if row['last_date'] is not None]
-        next_offset = offset + limit if offset + limit < len(rows) else None
         return {
             'detail': detail, 'first_date': min(dates, default=None), 'last_date': max(last_dates, default=None),
             'cadences_seconds': sorted({row['interval_seconds'] for row in records}),
-            'rows': rows[offset:offset + limit], 'total_rows': len(rows), 'offset': offset, 'next_offset': next_offset,
+            'rows': rows, 'total_rows': len(rows), 'offset': 0, 'next_offset': None,
             'stations_without_records': sorted(set(station_codes or []) - {row['station_code'] for row in records}),
             'date_basis': 'recorded_local_date',
-            'notice': 'Bounds describe recorded finite observations, including partial readings; they do not imply continuous coverage. Counts are by cadence and may overlap. Excluded analysis stations and records without a local date are omitted. Rows are paginated; use next_offset for additional rows.',
+            **({'coverage_notice': metric_notice('available_percent')} if include_days else {}),
+            'notice': 'Bounds describe recorded finite observations, including partial readings; they do not imply continuous coverage. Counts are by cadence and may overlap. Excluded analysis stations and records without a local date are omitted.',
         }
 
     @staticmethod
@@ -109,7 +131,11 @@ class StationAnalysisService:
         groups = {}
         for row in records:
             key = (row["station_code"], row["variable_code"], row["unit"], row["interval_seconds"])
-            groups.setdefault(key, {})[int(row["year"])] = row
+            year = int(row["year"])
+            if isinstance(row["year"], bool) or row["year"] != year:
+                raise ValueError("Yearly availability requires whole-number years.")
+            # PostgreSQL EXTRACT returns Decimal; expose integer years consistently.
+            groups.setdefault(key, {})[year] = {**row, "year": year}
         rows = []
         first_year = min((int(row["year"]) for row in records), default=None)
         last_year = max((int(row["year"]) for row in records), default=None)

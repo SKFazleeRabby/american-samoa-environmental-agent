@@ -8,6 +8,7 @@ from uuid import UUID, uuid4
 from langchain_core.messages import AIMessage, HumanMessage
 
 from ai_drought_agent.app.agents.schemas.answer import ChatAnswer
+from ai_drought_agent.app.config.tracing import workflow_tracing
 
 
 class ChatError(Exception):
@@ -38,6 +39,7 @@ class Conversation:
     last_used: float
     messages: list = field(default_factory=list)
     turns: int = 0
+    observation_selection: dict | None = None
     lock: Lock = field(default_factory=Lock)
 
 
@@ -96,8 +98,11 @@ class ChatService:
             if session.turns >= self.max_turns:
                 raise ChatError(409, 'Conversation turn limit reached. Start a new conversation.')
             inputs = {'messages': [*session.messages, HumanMessage(content=message)]}
+            if session.observation_selection:
+                inputs['observation_selection'] = session.observation_selection
             try:
-                state = self._get_workflow().invoke(inputs, config={'recursion_limit': self.recursion_limit})
+                with workflow_tracing('api', identifier):
+                    state = self._get_workflow().invoke(inputs, config={'recursion_limit': self.recursion_limit})
                 if state.get('chat_answer') is not None:
                     answer = ChatAnswer.model_validate(state['chat_answer'])
                 else:
@@ -118,6 +123,8 @@ class ChatService:
                         self._sessions.pop(identifier, None)
                 raise (model_rate_limit(exc) or ChatError(503, 'The AI agent is temporarily unavailable. Please try again.')) from None
             session.messages = [*inputs['messages'], AIMessage(content=answer.content)]
+            if state.get('observation_selection'):
+                session.observation_selection = state['observation_selection']
             session.turns += 1
             return {'conversation_id': identifier, 'answer': answer, 'route': route}
         finally:

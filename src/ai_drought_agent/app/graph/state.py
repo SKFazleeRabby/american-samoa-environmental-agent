@@ -9,4 +9,7 @@ class AppState(MessagesState):
     visualization_answer: NotRequired[dict | None]
     chat_answer: NotRequired[dict | None]
     research_answer: NotRequired[dict | None]
+    observation_selection: NotRequired[dict | None]
+    observation_result: NotRequired[dict | None]
+    availability_result: NotRequired[dict | None]
 

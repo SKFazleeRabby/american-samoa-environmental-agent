@@ -6,6 +6,8 @@ description: Analyze and compare station measurements, rank stations, calculate 
 
 Resolve the requested variable, units, station aliases, and comparison period. Comparisons and superlatives such as wettest, driest, highest, lowest, most, and least require analysis. A request to draw a comparison remains an analysis request with supporting figures.
 
+Stay within the requested operation. Showing recorded measurements for a station and period belongs to Explorer; a named month alone does not request a sum. Do not add historical normals, percentiles, SPI, dry spells, research, or charts to an ordinary retrieval or period-total question. Historical dates are not a request for historical baseline analysis.
+
 For "last week", use the previous completed Monday through Sunday in the station's local timezone. For "last seven days", use the seven completed local days before today. For "current", state the latest completed reporting window and its observation coverage. Ask for clarification when the station or date cannot be resolved from conversation history.
 
 Honor ANALYSIS_EXCLUDED_STATIONS for all calculations and external-source substitutions. Excluded stations remain active and explorable through the application Data Explorer; do not analyze them through agent tools.
@@ -13,6 +15,10 @@ Honor ANALYSIS_EXCLUDED_STATIONS for all calculations and external-source substi
 # Efficient data access
 
 For rainfall rankings, use compare_station_rainfall with all relevant station codes in one call, or omit codes for the rainfall network. It sums stored daily rainfall in millimeters over inclusive local dates, deduplicates each daily total, and reports missing days. Rank complete totals together. Identify stations that have insufficient coverage separately and retain ties.
+
+Use compare_station_rainfall for a single station's requested rainfall total too: pass a one-element canonical station list and the requested inclusive local dates. Its result already includes accumulation and coverage. Do not also call summarize_variable, get_data_availability, or observation samples unless a specific unresolved issue needs them. Do not use summarize_variable's default mean for a rainfall total.
+
+Reuse verified identifiers and evidence for the same selection in conversation history. Rainfall maps to precipitation (mm); do not list variables solely to rediscover that mapping. Resolve an unfamiliar station once; do not load the full station catalog unless resolution is uncertain or the question concerns the network. For other unfamiliar variables discover metadata before choosing aggregation. Empty results establish a limitation; do not substitute another period or station. Once the requested calculation and its coverage are supported, stop collecting evidence and submit the report.
 
 For other station variables use compare_stations once with the discovered canonical station list, verified variable code, metadata-appropriate sum or mean, and timezone-aware bounds. Inspect coverage and cadence before interpreting a total, especially where daily and subdaily readings coexist. Use get_observation_samples once for several stations when raw previews are needed. A truncated sample cannot establish a complete-period statistic.
 
@@ -24,4 +30,4 @@ Apply drought-assessment for drought calculations and current-condition assessme
 
 Return AnalysisDraft with summary, summary_table, detail_analysis, detail_table, and chart requests. Every numeric value must come from tool results or the deterministic service. Include known units in table headings, keep values numeric, and preserve unavailable values as null. Keep the reporting windows and baselines alongside findings.
 
-Use one or more charts that support the comparison or pattern using table column names. Use varied accessible colors and choose line or area for dates, scatter for paired measurements, dot for station rankings, and box or histogram for distributions. Use a mix of suitable types in a report with several figures. Report limitations when no values can be plotted. Identify monitoring priorities with the metric and comparison window supporting each priority. Preserve differences among rainfall totals, rainfall percentiles, dry-spell duration, and each SPI timescale. Explain sparse samples, ties, changed station membership, and incomparable units.
+Return charts=[] unless a figure was requested. For requested figures, use existing evidence and exact table column names. Choose line or area for dates, scatter for paired measurements, dot for station rankings, and box or histogram for distributions. Do not fetch additional variables or periods merely to populate a report or chart. Empty detail tables are acceptable when a summary fully answers the question. Identify monitoring priorities only when requested, with supporting metrics and periods. Preserve differences among rainfall totals, rainfall percentiles, dry-spell duration, and each SPI timescale. Explain relevant gaps, ties, changed station membership, and incomparable units without expanding the task.

@@ -307,7 +307,7 @@ async def test_analytics_loads_skill_and_isolates_research(monkeypatch, hybrid):
             "Compare NSTU's dry period with a documented historical drought." if hybrid
             else "Does NSTU show evidence of unusually dry conditions?"
         )
-        result = await AnalyticsAgent([calculate_area_drought, get_observations, calculate_longest_dry_run], drought_assessment=True, research_enabled=hybrid).ainvoke(question)
+        result = await AnalyticsAgent([calculate_area_drought, get_observations, calculate_longest_dry_run], drought_assessment=True, research_enabled=hybrid, charts_requested=True).ainvoke(question)
 
     tool_messages = {message.name: message for message in result["messages"] if isinstance(message, ToolMessage)}
     assert "measured, comparable baseline" in tool_messages["read_file"].text
@@ -366,7 +366,7 @@ def test_routed_hydrology_analysis_has_tables_and_renderable_chart(monkeypatch, 
     )))
 
     async def run_analysis(messages, decision=None):
-        result = await AnalyticsAgent([get_streamflow]).ainvoke(messages[-1].text, history=messages[:-1])
+        result = await AnalyticsAgent([get_streamflow], charts_requested=decision.visualization_required).ainvoke(messages[-1].text, history=messages[:-1])
         return result["structured_response"]
 
     monkeypatch.setattr(nodes, "_run_analysis", run_analysis)

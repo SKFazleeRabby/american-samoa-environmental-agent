@@ -2,10 +2,10 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { downloadExplorerData, exportSelection, previewExplorerExport, saveExplorerCsv } from './explorerApi.js';
 import { completedLocalDate } from './data.js';
 
-export default function ExplorerExport({ overview, onClose }) {
+export default function ExplorerExport({ overview, dates, onClose }) {
   const dialog = useRef(null), download = useRef(null);
-  const [start, setStart] = useState(overview.completed_days ? overview.start_date : completedLocalDate());
-  const [end, setEnd] = useState(overview.end_date);
+  const [start, setStart] = useState(dates?.start || overview.start_date);
+  const [end, setEnd] = useState(dates?.end || overview.end_date);
   const [stations, setStations] = useState(overview.stations.filter(s => s.status === 'active').map(s => s.code));
   const [variables, setVariables] = useState(overview.variables.slice(0, 3).map(v => v.code));
   const [resolution, setResolution] = useState('daily'), [preview, setPreview] = useState(null), [error, setError] = useState(''), [busy, setBusy] = useState(false), [loading, setLoading] = useState(false);

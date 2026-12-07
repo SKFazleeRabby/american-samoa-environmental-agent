@@ -10,7 +10,8 @@ export default function ExplorerChart({ result, type }) {
   const container = useRef(null);
   useEffect(() => { const observer = new ResizeObserver(([entry]) => setWidth(Math.max(300, entry.contentRect.width))); observer.observe(container.current); return () => observer.disconnect(); }, []);
   const first = result.variables[0], second = result.variables[1];
-  const selected = result.stations.filter(s => !hidden.includes(s.code));
+  const eligible = result.stations.filter(station => result.summary_table.some(row => row.station_code === station.code && row.variable_code === first?.code && row.expected_days > 0));
+  const selected = eligible.filter(s => !hidden.includes(s.code));
   const points = result.chart_data.filter(p => selected.some(s => s.code === p.station_code));
   const compare = type === 'compare', scatter = type === 'scatter' && second;
   const comparable = result.summary_table.filter(s => s.variable_code === first?.code && !hidden.includes(s.station_code) && finite(s.value));
@@ -36,6 +37,6 @@ export default function ExplorerChart({ result, type }) {
       {!compare && (scatter ? [0, .5, 1].map(r => <text key={r} x={left + r * plotWidth} y={top + plotHeight + 23} textAnchor={r === 0 ? 'start' : r === 1 ? 'end' : 'middle'}>{number(xMin + xRange * r, 1)}</text>) : [...new Set([0, Math.floor((dates.length - 1) / 2), dates.length - 1])].filter(i => i >= 0).map(i => <text key={i} x={type === 'bar' ? left + (i + .5) / dates.length * plotWidth : xDay(dates[i])} y={top + plotHeight + 23} textAnchor={i === 0 ? 'start' : i === dates.length - 1 ? 'end' : 'middle'}>{dayLabel(dates[i])}</text>))}
       {scatter && <text x={left + plotWidth / 2} y={height - 12} textAnchor="middle">{first.name} ({first.unit})</text>}
     </svg>}
-    <div className="ex-chart-legend">{result.stations.map(s => <button key={s.code} aria-pressed={!hidden.includes(s.code)} onClick={() => setHidden(items => items.includes(s.code) ? items.filter(code => code !== s.code) : [...items, s.code])}><i style={{ background: stationColor(s.code) }} />{s.name}</button>)}</div><p className="ex-chart-readout" role="status">{readout}</p>
+    <div className="ex-chart-legend">{eligible.map(s => <button key={s.code} aria-pressed={!hidden.includes(s.code)} onClick={() => setHidden(items => items.includes(s.code) ? items.filter(code => code !== s.code) : [...items, s.code])}><i style={{ background: stationColor(s.code) }} />{s.name}</button>)}</div><p className="ex-chart-readout" role="status">{readout}</p>
   </div>;
 }

@@ -31,7 +31,7 @@ export const statusLabel = value => ({ incomplete_rainfall_data: 'Incomplete rai
   ok: 'Available', partial: 'Partial coverage', provisional: 'Provisional estimate', unavailable: 'Not available',
 })[value] || (value || 'Not available').replaceAll('_', ' ');
 
-export const categoryColor = category => ({ D0: '#c8b86d', D1: '#dfad48', D2: '#dc9550', D3: '#d47f7d', D4: '#a289bd', None: '#70b3a2' })[category] || '#91a6b8';
+export const categoryColor = category => ({ D0: '#f2dfa1', D1: '#f4c46e', D2: '#eea46c', D3: '#e89991', D4: '#d79aa8', None: '#aed39c' })[category] || '#91a6b8';
 
 export function stationRows(report) {
   const assessments = new Map((report?.drought?.stations || []).map(s => [s.station_code, s]));

@@ -143,11 +143,17 @@ class ExplorerService:
         return {"rows": records[(page - 1) * page_size:page * page_size], "total_rows": total,
                 "page": page, "page_size": page_size, "total_pages": max(1, ceil(total / page_size))}
 
-    def overview(self):
+    def latest_week(self, stations, variables):
+        end = self.repository.latest_completed_date(stations, variables, today_local()) or today_local() - timedelta(days=1)
+        return end - timedelta(days=6), end
+
+    def overview(self, start_date=None, end_date=None):
         today = today_local()
-        start, end = today - timedelta(days=today.weekday()), today - timedelta(days=1)
         stations, variables = self.catalogs()
         active = [s.code for s in stations if s.status == "active"]
+        if (start_date is None) != (end_date is None):
+            raise ValueError("Provide both overview dates.")
+        start, end = (start_date, end_date) if start_date is not None else self.latest_week(active, [v.code for v in variables])
         records = []
         if start <= end and active and variables:
             # Inventory includes the entire catalog; batch variable sets so large
@@ -164,7 +170,7 @@ class ExplorerService:
         latest = self.repository.latest_measurement(active) if active else None
         if latest is not None and latest.tzinfo is None:
             latest = latest.replace(tzinfo=UTC)
-        return {"start_date": start, "end_date": end, "week_end": start + timedelta(days=6),
+        return {"start_date": start, "end_date": end, "week_end": end,
                 "completed_days": max(0, (end - start).days + 1), "timezone": TIMEZONE,
                 "generated_at": datetime.now(UTC).isoformat(), "stations": stations, "variables": variables,
                 "summaries": self.statistics(records, variables), "reporting_station_codes": sorted(observed),

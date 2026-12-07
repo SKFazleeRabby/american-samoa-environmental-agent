@@ -143,7 +143,6 @@ def test_explorer_retry_exhaustion_raises_instead_of_returning_a_fake_answer(mon
     import httpx
     from openai import RateLimitError
     from langchain_core.language_models.fake_chat_models import FakeMessagesListChatModel
-    from langchain.agents.middleware import ModelRetryMiddleware
     from ai_drought_agent.app.agents import explore_agent
     from ai_drought_agent.app.config.model_factory import ModelFactory
 
@@ -156,11 +155,10 @@ def test_explorer_retry_exhaustion_raises_instead_of_returning_a_fake_answer(mon
             raise RateLimitError('private model error', response=httpx.Response(429,
                 request=httpx.Request('POST', 'https://example.com/')), body=None)
     monkeypatch.setattr(ModelFactory, 'get', lambda effort: FailingModel(responses=[AIMessage(content='unused')]))
-    monkeypatch.setattr(explore_agent, 'ModelRetryMiddleware', lambda **kwargs:
-        ModelRetryMiddleware(**kwargs, initial_delay=0, jitter=False))
     with pytest.raises(RateLimitError):
         explore_agent.ExploreAgent().invoke('List stations')
-    assert len(attempts) == 3
+    # The transport owns retries; Explorer must not multiply exhausted SDK attempts.
+    assert len(attempts) == 1
 
 
 def test_overlapping_turns_rejected_without_blocking_other_sessions(chat_api):

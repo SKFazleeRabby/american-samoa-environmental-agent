@@ -6,8 +6,8 @@ export function exportSelection(scope) {
 }
 
 const post = (path, body, options) => request(`/api/v1/explorer/${path}`, { ...options, method: 'POST', body });
-export async function loadExplorerOverview(options) {
-  const data = await request('/api/v1/explorer/overview', options);
+export async function loadExplorerOverview({ dates, ...options } = {}) {
+  const data = await request(`/api/v1/explorer/overview${dates ? '?' + new URLSearchParams({start_date:dates.start,end_date:dates.end}) : ''}`, options);
   if (![data?.stations, data?.variables, data?.summaries, data?.reporting_station_codes].every(Array.isArray)) throw new Error('The explorer overview has an unexpected format.');
   return data;
 }

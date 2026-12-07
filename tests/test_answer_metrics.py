@@ -20,6 +20,17 @@ def test_ollama_judge_is_independent_of_default_agent(monkeypatch):
     assert model.max_retries == 0
 
 
+def test_evidence_context_budget_reserves_space_and_does_not_truncate(monkeypatch):
+    from types import SimpleNamespace
+    import tiktoken
+    monkeypatch.setattr(tiktoken, 'get_encoding', lambda _: SimpleNamespace(encode=lambda text, **kwargs: range(len(text))))
+    from ai_drought_agent.app.evaluation.answer_metrics import evidence_fits_context
+    evidence = [{'tool': 'database', 'output': 'rainfall observation ' * 30000}]
+    assert not evidence_fits_context(['Rainfall was recorded.'], evidence, 32768)
+    assert evidence_fits_context(['Rainfall was recorded.'], [{'output': '5 mm'}], 32768)
+    assert evidence[0]['output'].endswith('rainfall observation ')
+
+
 def test_relevance_cosine_preserves_zero_and_rejects_invalid_embeddings():
     assert cosine([1, 0], [1, 0]) == 1
     assert cosine([1, 0], [0, 1]) == 0

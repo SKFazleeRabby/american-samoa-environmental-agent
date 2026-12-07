@@ -1,4 +1,5 @@
 import asyncio
+import json
 
 from pydantic import TypeAdapter
 
@@ -24,10 +25,28 @@ def route_node(state):
     activity("understand")
     router = RouterAgent()
     recent = state["messages"][-5:]
-    prompt = "\n".join(f"{message.type}: {message.text}" for message in recent)
+    def compact(message):
+        content = message.text
+        if message.type == 'ai' and content.startswith('Returned ') and ' recorded observations for ' in content:
+            content = content.split('\n\n|')[0]
+        return f'{message.type}: {content}'
+    prompt = '\n'.join(compact(message) for message in recent)
+    if state.get('observation_selection'):
+        prompt = 'Previous validated observation selection: ' + json.dumps(state['observation_selection']) + '\n' + prompt
     decision = router.route(prompt)
+    # Availability charts are a structured metadata operation, not a measurement plan.
+    from ai_drought_agent.app.services.chat_availability_service import availability_detail
+    from ai_drought_agent.app.services.availability_metrics import chart_requested
+    import re
+    question = state['messages'][-1].text
+    if (availability_detail(question) == 'yearly' and chart_requested(question)
+            and not re.search(r'\b(?:totals?|averages?|correlations?|anomalies|drought|trend|ranks?|highest|lowest)\b', question, re.I)):
+        from ai_drought_agent.app.agents.routers.schemas import RouteDecision
+        decision = RouteDecision(route='explore', intent='EXPLORE', explore_operation='availability',
+                                 data_required=True, visualization_required=True,
+                                 rationale='Yearly availability chart uses catalog/query/validate/render metadata handling.')
     return {"route": decision, "analysis_answer": None, "visualization_answer": None,
-            "research_answer": None, "chat_answer": None}
+            "research_answer": None, "chat_answer": None, "observation_result": None, "availability_result": None}
 
 def conversation_node(state):
     activity("conversation")
@@ -39,7 +58,8 @@ def conversation_node(state):
 def explore_node(state):
     activity("explore")
     explore_agent = ExploreAgent()
-    result = explore_agent.invoke(state["messages"])
+    result = explore_agent.invoke(state["messages"], decision=state.get('route'),
+                                  previous_selection=state.get('observation_selection'))
     response = result["messages"][-1]
     figures = [
         PlotlyVisualization.model_validate(message.artifact)
@@ -47,8 +67,27 @@ def explore_node(state):
         if getattr(message, "name", None) == "visualize_availability"
         and getattr(message, "artifact", None) is not None
     ]
+    figures.extend(PlotlyVisualization.model_validate(figure) for figure in result.get('visualizations', []))
     update = {"messages": [response]}
+    if result.get('availability_result') is not None:
+        from ai_drought_agent.app.services.chat_availability_service import AvailabilityResult, ChatAvailabilityService
+        evidence = AvailabilityResult.model_validate(result['availability_result'])
+        answer = ChatAnswer(content=response.text if figures else ChatAvailabilityService.render(evidence))
+        update.update(messages=[{'role': 'assistant', 'content': answer.content}],
+                      chat_answer=answer.model_dump(mode='json'),
+                      availability_result=evidence.model_dump(mode='json'))
+    if result.get('observation_result') is not None:
+        from ai_drought_agent.app.models.observation_request import ObservationResult
+        from ai_drought_agent.app.services.chat_observation_service import ChatObservationService
+        evidence = ObservationResult.model_validate(result['observation_result'])
+        answer = ChatAnswer(content=ChatObservationService.render(evidence))
+        update.update(messages=[{'role': 'assistant', 'content': answer.content}],
+                      chat_answer=answer.model_dump(mode='json'),
+                      observation_result=evidence.model_dump(mode='json'))
+        if evidence.status in {'ok', 'empty'}:
+            update['observation_selection'] = evidence.selection.model_dump(mode='json')
     if figures:
+        update['messages'] = [response]
         update["chat_answer"] = ChatAnswer(content=response.text, visualizations=figures).model_dump(mode="json")
     return update
 
@@ -62,6 +101,8 @@ async def _run_analysis(messages, decision=None):
             drought_assessment=bool(decision and decision.drought_required),
             research_enabled=bool(decision and decision.web_required),
             rag_required=bool(decision and decision.rag_required),
+            historical_comparison=bool(decision and decision.historical_comparison_required),
+            charts_requested=bool(decision and decision.visualization_required),
         )
         result = await agent.ainvoke(messages[-1].text, history=messages[:-1])
         return result["structured_response"]

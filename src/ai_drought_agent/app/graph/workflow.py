@@ -1,5 +1,8 @@
 from langgraph.graph import END, START, StateGraph
 from langgraph.checkpoint.memory import MemorySaver
+from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
+
+from ai_drought_agent.app.agents.routers.schemas import RouteDecision
 
 from ai_drought_agent.app.graph.nodes import (
     analytic_node,
@@ -41,5 +44,7 @@ builder.add_edge("validate", "answer")
 builder.add_edge("answer", END)
 builder.add_edge("conversation", END)
 
-checkpointer = MemorySaver()
+checkpointer = MemorySaver(serde=JsonPlusSerializer(allowed_msgpack_modules=[
+    (RouteDecision.__module__, RouteDecision.__name__),
+]))
 graph = builder.compile(checkpointer=checkpointer)

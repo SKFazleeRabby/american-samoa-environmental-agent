@@ -46,6 +46,8 @@ export async function request(path, { signal, fetchImpl = fetch, timeoutMs = 600
   } catch (error) {
     if (timedOut) throw new Error(path.startsWith('/api/v1/chat')
       ? 'The agent request timed out. The server may still be processing; wait before retrying.'
+      : path.startsWith('/api/v1/explorer/')
+        ? 'The Data Explorer request timed out. Retry, or specify the station, variable, and dates explicitly (for example, December 2025).'
       : 'The dashboard request timed out. Try fewer stations or retry.');
     if (error.name === 'AbortError') throw error;
     if (error instanceof TypeError) throw new Error(path.startsWith('/api/v1/chat')

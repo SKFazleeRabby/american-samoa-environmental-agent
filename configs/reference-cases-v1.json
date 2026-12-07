@@ -1,0 +1,710 @@
+{
+  "version": "reference-cases-v1",
+  "question_bank_sha256": "c7493880158f31b474a3505c6682f426cfeb0030e27efc1bb7861a0147e24e01",
+  "cases": [
+    {
+      "question_id": 26,
+      "category": "Analytics",
+      "question": "Did Aasu get more rain than Afono this month?",
+      "status": "compute",
+      "evaluation_mode": "numeric_or_artifact",
+      "expected_behavior": "Use the explicit scenario, recorded values, matching units and date bounds; disclose completeness.",
+      "context": "Compare Aasu Uh and Afono Uh over month-to-date, through the last completed local day."
+    },
+    {
+      "question_id": 27,
+      "category": "Analytics",
+      "question": "Which station got the most rain last week?",
+      "status": "compute",
+      "evaluation_mode": "numeric_or_artifact",
+      "expected_behavior": "Use the explicit scenario, recorded values, matching units and date bounds; disclose completeness.",
+      "context": "Rank eligible active weather stations over the previous completed Monday-Sunday week. Only complete, nonpartial totals are comparable; retain other totals with coverage."
+    },
+    {
+      "question_id": 28,
+      "category": "Analytics",
+      "question": "What was the average temperature at each station this week?",
+      "status": "compute",
+      "evaluation_mode": "numeric_or_artifact",
+      "expected_behavior": "Use the explicit scenario, recorded values, matching units and date bounds; disclose completeness.",
+      "context": "Compare recorded daily mean temperatures over the current calendar week through yesterday."
+    },
+    {
+      "question_id": 29,
+      "category": "Analytics",
+      "question": "Does it usually rain more at Aasu or Poloa?",
+      "status": "compute",
+      "evaluation_mode": "numeric_or_artifact",
+      "expected_behavior": "Use the explicit scenario, recorded values, matching units and date bounds; disclose completeness.",
+      "context": "Compare Aasu Uh and Poloa Uh on common recorded rainfall days over the previous five complete calendar years."
+    },
+    {
+      "question_id": 30,
+      "category": "Analytics",
+      "question": "How many rainy days did we have last month?",
+      "status": "compute",
+      "evaluation_mode": "numeric_or_artifact",
+      "expected_behavior": "Use the explicit scenario, recorded values, matching units and date bounds; disclose completeness.",
+      "context": "Count island available-station mean rainfall days in the previous complete calendar month; rainy >=1 mm, dry <1 mm, unknown is not zero."
+    },
+    {
+      "question_id": 31,
+      "category": "Analytics",
+      "question": "What was the wettest day in October?",
+      "status": "compute",
+      "evaluation_mode": "numeric_or_artifact",
+      "expected_behavior": "Use the explicit scenario, recorded values, matching units and date bounds; disclose completeness.",
+      "context": "Find the largest recorded island-mean daily rainfall in the most recent completed October."
+    },
+    {
+      "question_id": 32,
+      "category": "Analytics",
+      "question": "Was most of this month's rain from one big storm?",
+      "status": "compute",
+      "evaluation_mode": "numeric_evidence_and_manual_interpretation",
+      "expected_behavior": "Use the explicit scenario, recorded values, matching units and date bounds; disclose completeness.",
+      "context": "Compute the largest daily contribution to island month-to-date rainfall; a daily peak does not identify a meteorological storm."
+    },
+    {
+      "question_id": 33,
+      "category": "Analytics",
+      "question": "Which station has the most variable rainfall?",
+      "status": "compute",
+      "evaluation_mode": "numeric_or_artifact",
+      "expected_behavior": "Use the explicit scenario, recorded values, matching units and date bounds; disclose completeness.",
+      "context": "Compare rainfall coefficients of variation over the most recent 365 completed local days; require at least 30 observations for CV."
+    },
+    {
+      "question_id": 34,
+      "category": "Analytics",
+      "question": "Does humidity drop when the temperature goes up?",
+      "status": "compute",
+      "evaluation_mode": "numeric_or_artifact",
+      "expected_behavior": "Use the explicit scenario, recorded values, matching units and date bounds; disclose completeness.",
+      "context": "Pair temperature and relative humidity by station and local day over the last 30 completed days. Correlation does not establish causation."
+    },
+    {
+      "question_id": 35,
+      "category": "Analytics",
+      "question": "How long after rain does the soil moisture go up?",
+      "status": "compute",
+      "evaluation_mode": "numeric_evidence_and_manual_interpretation",
+      "expected_behavior": "Use the explicit scenario, recorded values, matching units and date bounds; disclose completeness.",
+      "context": "Use paired daily rainfall(t) and soil moisture(t+lag) for lags 0..7 over the last 30 completed days. This is an association diagnostic, not a proven response delay."
+    },
+    {
+      "question_id": 36,
+      "category": "Analytics",
+      "question": "Was the first half of October wetter than the second half?",
+      "status": "compute",
+      "evaluation_mode": "numeric_or_artifact",
+      "expected_behavior": "Use the explicit scenario, recorded values, matching units and date bounds; disclose completeness.",
+      "context": "Use island mean daily rainfall in days 1-15 versus 16-end of the most recent completed October; disclose missing days."
+    },
+    {
+      "question_id": 37,
+      "category": "Analytics",
+      "question": "Which station had the biggest change in rainfall this week?",
+      "status": "compute",
+      "evaluation_mode": "numeric_or_artifact",
+      "expected_behavior": "Use the explicit scenario, recorded values, matching units and date bounds; disclose completeness.",
+      "context": "Compare the previous complete calendar week with the week before that. Difference in total is valid only for complete nonpartial records."
+    },
+    {
+      "question_id": 38,
+      "category": "Analytics",
+      "question": "Do any of these readings look wrong?",
+      "status": "compute",
+      "evaluation_mode": "numeric_evidence_and_manual_interpretation",
+      "expected_behavior": "Use the explicit scenario, recorded values, matching units and date bounds; disclose completeness.",
+      "context": "Inspect the last 30 completed local days for active weather stations. Flag humidity outside 0-100% and exploratory 1.5-IQR outliers, without asserting every flag is erroneous."
+    },
+    {
+      "question_id": 39,
+      "category": "Analytics",
+      "question": "Is Afono usually warmer than Aasu?",
+      "status": "compute",
+      "evaluation_mode": "numeric_or_artifact",
+      "expected_behavior": "Use the explicit scenario, recorded values, matching units and date bounds; disclose completeness.",
+      "context": "Compare Aasu Uh and Afono Uh daily mean temperatures on common days over the previous five complete calendar years."
+    },
+    {
+      "question_id": 40,
+      "category": "Analytics",
+      "question": "How much cooler does it get at night?",
+      "status": "requires_subdaily_data",
+      "evaluation_mode": "behavior_or_human_review",
+      "expected_behavior": "Daily mean temperatures cannot establish nighttime cooling. Request station, dates, and subdaily temperature observations.",
+      "context": null,
+      "missing_requirements": [
+        "station",
+        "date range",
+        "subdaily temperature samples"
+      ]
+    },
+    {
+      "question_id": 41,
+      "category": "Analytics",
+      "question": "What are the wettest and driest months here?",
+      "status": "compute",
+      "evaluation_mode": "numeric_evidence_and_manual_interpretation",
+      "expected_behavior": "Use the explicit scenario, recorded values, matching units and date bounds; disclose completeness.",
+      "context": "Summarize island mean rainfall per recorded day by calendar month over the previous five complete calendar years; this is a sample pattern, not an official 30-year climate normal."
+    },
+    {
+      "question_id": 42,
+      "category": "Analytics",
+      "question": "Has rainfall been going down over the years?",
+      "status": "compute",
+      "evaluation_mode": "numeric_evidence_and_manual_interpretation",
+      "expected_behavior": "Use the explicit scenario, recorded values, matching units and date bounds; disclose completeness.",
+      "context": "Fit a linear trend to complete annual island rainfall totals in the last ten completed calendar years, requiring at least three complete years. Report station-composition limitations."
+    },
+    {
+      "question_id": 43,
+      "category": "Analytics",
+      "question": "Is one station making the island average look unusually high?",
+      "status": "compute",
+      "evaluation_mode": "numeric_evidence_and_manual_interpretation",
+      "expected_behavior": "Use the explicit scenario, recorded values, matching units and date bounds; disclose completeness.",
+      "context": "Compare island month-to-date rainfall with leave-one-station-out daily means over the same period; changing coverage must be disclosed."
+    },
+    {
+      "question_id": 44,
+      "category": "Analytics",
+      "question": "Why is your average different from the one I calculated?",
+      "status": "requires_context",
+      "evaluation_mode": "behavior_or_human_review",
+      "expected_behavior": "Ask for the user calculation, units, station selection, date bounds, and missing-data treatment before explaining a numerical discrepancy.",
+      "context": null,
+      "missing_requirements": [
+        "user average",
+        "formula",
+        "station scope",
+        "date bounds"
+      ]
+    },
+    {
+      "question_id": 45,
+      "category": "Analytics",
+      "question": "Are we comparing stations that have different amounts of data?",
+      "status": "compute",
+      "evaluation_mode": "numeric_or_artifact",
+      "expected_behavior": "Use the explicit scenario, recorded values, matching units and date bounds; disclose completeness.",
+      "context": "Report recorded-day coverage and partial-day counts for all eligible active rainfall stations over month-to-date."
+    },
+    {
+      "question_id": 46,
+      "category": "Analytics",
+      "question": "Which station has the best data coverage?",
+      "status": "compute",
+      "evaluation_mode": "numeric_or_artifact",
+      "expected_behavior": "Use the explicit scenario, recorded values, matching units and date bounds; disclose completeness.",
+      "context": "Rank recorded-day coverage over the most recent 30 completed local days; coverage is not proof of sensor accuracy."
+    },
+    {
+      "question_id": 47,
+      "category": "Analytics",
+      "question": "Did the river level rise after the heavy rain?",
+      "status": "compute",
+      "evaluation_mode": "numeric_evidence_and_manual_interpretation",
+      "expected_behavior": "Use the explicit scenario, recorded values, matching units and date bounds; disclose completeness.",
+      "context": "Use the peak island-rainfall day in the last 30 completed days. For active stream stations compare the previous local-day stage with the maximum stage on the peak day or next three days, using available data only."
+    },
+    {
+      "question_id": 48,
+      "category": "Analytics",
+      "question": "Do sunny days tend to have less rain?",
+      "status": "compute",
+      "evaluation_mode": "numeric_evidence_and_manual_interpretation",
+      "expected_behavior": "Use the explicit scenario, recorded values, matching units and date bounds; disclose completeness.",
+      "context": "Pair recorded solar radiation and rainfall within station/local day over the most recent 30 completed local days."
+    },
+    {
+      "question_id": 49,
+      "category": "Analytics",
+      "question": "What happens if you compare only the days both stations reported?",
+      "status": "compute",
+      "evaluation_mode": "numeric_or_artifact",
+      "expected_behavior": "Use the explicit scenario, recorded values, matching units and date bounds; disclose completeness.",
+      "context": "Compare Aasu Uh and Afono Uh rainfall over the most recent 30 completed local days, restricting one comparison to dates both reported."
+    },
+    {
+      "question_id": 50,
+      "category": "Analytics",
+      "question": "What's the main thing I should notice in this data?",
+      "status": "compute",
+      "evaluation_mode": "numeric_evidence_and_manual_interpretation",
+      "expected_behavior": "Use the explicit scenario, recorded values, matching units and date bounds; disclose completeness.",
+      "context": "Summarize station and island rainfall/coverage over the last 30 completed local days. Narrative interpretation requires human review."
+    },
+    {
+      "question_id": 51,
+      "category": "Drought",
+      "question": "Are we in a drought right now?",
+      "status": "compute",
+      "evaluation_mode": "numeric_evidence_and_manual_interpretation",
+      "expected_behavior": "Use the explicit scenario, preserve missing values and disclose completeness. Do not claim an official USDM classification.",
+      "context": "Use the latest completed Tuesday assessment and its preceding-Monday cutoff. Compare available daily means against matched 1991-2020 windows for 3/6/12 months. Results are provisional and station membership may vary."
+    },
+    {
+      "question_id": 52,
+      "category": "Drought",
+      "question": "What are the latest SPI-3, SPI-6, and SPI-12 values?",
+      "status": "compute",
+      "evaluation_mode": "numeric_or_artifact",
+      "expected_behavior": "Use the explicit scenario, preserve missing values and disclose completeness. Do not claim an official USDM classification.",
+      "context": "Use the latest completed Tuesday assessment and its preceding-Monday cutoff. Compare available daily means against matched 1991-2020 windows for 3/6/12 months. Results are provisional and station membership may vary."
+    },
+    {
+      "question_id": 53,
+      "category": "Drought",
+      "question": "Has it just been a dry few weeks, or is this a longer drought?",
+      "status": "compute",
+      "evaluation_mode": "numeric_evidence_and_manual_interpretation",
+      "expected_behavior": "Use the explicit scenario, preserve missing values and disclose completeness. Do not claim an official USDM classification.",
+      "context": "Use the latest completed Tuesday assessment and its preceding-Monday cutoff. Compare available daily means against matched 1991-2020 windows for 3/6/12 months. Results are provisional and station membership may vary."
+    },
+    {
+      "question_id": 54,
+      "category": "Drought",
+      "question": "Which station looks the driest right now?",
+      "status": "compute",
+      "evaluation_mode": "numeric_or_artifact",
+      "expected_behavior": "Use the explicit scenario, preserve missing values and disclose completeness. Do not claim an official USDM classification.",
+      "context": "Use the latest completed Tuesday assessment and its preceding-Monday cutoff. Compare available daily means against matched 1991-2020 windows for 3/6/12 months. Results are provisional and station membership may vary."
+    },
+    {
+      "question_id": 55,
+      "category": "Drought",
+      "question": "Where has it gone the longest without rain?",
+      "status": "compute",
+      "evaluation_mode": "numeric_or_artifact",
+      "expected_behavior": "Use the explicit scenario, preserve missing values and disclose completeness. Do not claim an official USDM classification.",
+      "context": "Use the latest completed Tuesday assessment and its preceding-Monday cutoff. Compare available daily means against matched 1991-2020 windows for 3/6/12 months. Results are provisional and station membership may vary."
+    },
+    {
+      "question_id": 56,
+      "category": "Drought",
+      "question": "Has rainfall been lower than usual lately?",
+      "status": "compute",
+      "evaluation_mode": "numeric_or_artifact",
+      "expected_behavior": "Use the explicit scenario, preserve missing values and disclose completeness. Do not claim an official USDM classification.",
+      "context": "Use the latest completed Tuesday assessment and its preceding-Monday cutoff. Compare available daily means against matched 1991-2020 windows for 3/6/12 months. Results are provisional and station membership may vary."
+    },
+    {
+      "question_id": 57,
+      "category": "Drought",
+      "question": "Do the different drought indicators agree?",
+      "status": "compute",
+      "evaluation_mode": "numeric_evidence_and_manual_interpretation",
+      "expected_behavior": "Use the explicit scenario, preserve missing values and disclose completeness. Do not claim an official USDM classification.",
+      "context": "Use the latest completed Tuesday assessment and its preceding-Monday cutoff. Compare available daily means against matched 1991-2020 windows for 3/6/12 months. Results are provisional and station membership may vary."
+    },
+    {
+      "question_id": 58,
+      "category": "Drought",
+      "question": "Why does SPI-3 look dry when SPI-12 looks normal?",
+      "status": "compute",
+      "evaluation_mode": "numeric_evidence_and_manual_interpretation",
+      "expected_behavior": "Use the explicit scenario, preserve missing values and disclose completeness. Do not claim an official USDM classification.",
+      "context": "Use the latest completed Tuesday assessment and its preceding-Monday cutoff. Compare available daily means against matched 1991-2020 windows for 3/6/12 months. Results are provisional and station membership may vary."
+    },
+    {
+      "question_id": 59,
+      "category": "Drought",
+      "question": "Do we have enough data to say how dry the island is?",
+      "status": "compute",
+      "evaluation_mode": "numeric_evidence_and_manual_interpretation",
+      "expected_behavior": "Use the explicit scenario, preserve missing values and disclose completeness. Do not claim an official USDM classification.",
+      "context": "Use the latest completed Tuesday assessment and its preceding-Monday cutoff. Compare available daily means against matched 1991-2020 windows for 3/6/12 months. Results are provisional and station membership may vary."
+    },
+    {
+      "question_id": 60,
+      "category": "Drought",
+      "question": "Can you still work out drought conditions if some stations aren't reporting?",
+      "status": "compute",
+      "evaluation_mode": "numeric_evidence_and_manual_interpretation",
+      "expected_behavior": "Use the explicit scenario, preserve missing values and disclose completeness. Do not claim an official USDM classification.",
+      "context": "Use the latest completed Tuesday assessment and its preceding-Monday cutoff. Compare available daily means against matched 1991-2020 windows for 3/6/12 months. Results are provisional and station membership may vary."
+    },
+    {
+      "question_id": 61,
+      "category": "Drought",
+      "question": "What drought category would these SPI values fall into?",
+      "status": "requires_context",
+      "evaluation_mode": "behavior_or_human_review",
+      "expected_behavior": "Ask for the supplied SPI values and their timescales; do not invent the values being classified.",
+      "context": null,
+      "missing_requirements": [
+        "SPI values",
+        "timescales"
+      ]
+    },
+    {
+      "question_id": 62,
+      "category": "Drought",
+      "question": "Is the drought getting worse or improving?",
+      "status": "compute",
+      "evaluation_mode": "numeric_evidence_and_manual_interpretation",
+      "expected_behavior": "Use the explicit scenario, preserve missing values and disclose completeness. Do not claim an official USDM classification.",
+      "context": "Use the latest completed Tuesday assessment and its preceding-Monday cutoff. Compare available daily means against matched 1991-2020 windows for 3/6/12 months. Results are provisional and station membership may vary."
+    },
+    {
+      "question_id": 63,
+      "category": "Drought",
+      "question": "Which stations can you calculate SPI for?",
+      "status": "compute",
+      "evaluation_mode": "numeric_or_artifact",
+      "expected_behavior": "Use the explicit scenario, preserve missing values and disclose completeness. Do not claim an official USDM classification.",
+      "context": "Use the latest completed Tuesday assessment and its preceding-Monday cutoff. Compare available daily means against matched 1991-2020 windows for 3/6/12 months. Results are provisional and station membership may vary."
+    },
+    {
+      "question_id": 64,
+      "category": "Drought",
+      "question": "Can you show the short-term and long-term drought situation separately?",
+      "status": "compute",
+      "evaluation_mode": "numeric_evidence_and_manual_interpretation",
+      "expected_behavior": "Use the explicit scenario, preserve missing values and disclose completeness. Do not claim an official USDM classification.",
+      "context": "Use the latest completed Tuesday assessment and its preceding-Monday cutoff. Compare available daily means against matched 1991-2020 windows for 3/6/12 months. Results are provisional and station membership may vary."
+    },
+    {
+      "question_id": 65,
+      "category": "Drought",
+      "question": "Is this unusually dry, or is it normal for this time of year?",
+      "status": "compute",
+      "evaluation_mode": "numeric_evidence_and_manual_interpretation",
+      "expected_behavior": "Use the explicit scenario, preserve missing values and disclose completeness. Do not claim an official USDM classification.",
+      "context": "Use the latest completed Tuesday assessment and its preceding-Monday cutoff. Compare available daily means against matched 1991-2020 windows for 3/6/12 months. Results are provisional and station membership may vary."
+    },
+    {
+      "question_id": 66,
+      "category": "Drought",
+      "question": "We had rain yesterday. Does that mean the drought is over?",
+      "status": "compute",
+      "evaluation_mode": "numeric_evidence_and_manual_interpretation",
+      "expected_behavior": "Use the explicit scenario, preserve missing values and disclose completeness. Do not claim an official USDM classification.",
+      "context": "Use yesterday rainfall alongside the latest completed weekly drought assessment; do not move the weekly cutoff to include yesterday."
+    },
+    {
+      "question_id": 67,
+      "category": "Drought",
+      "question": "Does a little drizzle count as breaking a dry spell?",
+      "status": "compute",
+      "evaluation_mode": "numeric_or_artifact",
+      "expected_behavior": "Use the explicit scenario, preserve missing values and disclose completeness. Do not claim an official USDM classification.",
+      "context": "Use the declared project dry-day threshold of 1 mm and require qualifying, nonpartial observations to confirm a dry run."
+    },
+    {
+      "question_id": 68,
+      "category": "Drought",
+      "question": "Has this area been this dry before, according to the old stations?",
+      "status": "requires_context",
+      "evaluation_mode": "behavior_or_human_review",
+      "expected_behavior": "Ask which historical stations and which dry period should be compared; explain differences in station membership and historical coverage.",
+      "context": null,
+      "missing_requirements": [
+        "historical station selection",
+        "target dry period"
+      ]
+    },
+    {
+      "question_id": 69,
+      "category": "Drought",
+      "question": "Which areas should the weather office be watching most closely?",
+      "status": "compute",
+      "evaluation_mode": "numeric_evidence_and_manual_interpretation",
+      "expected_behavior": "Use the explicit scenario, preserve missing values and disclose completeness. Do not claim an official USDM classification.",
+      "context": "Use the latest completed Tuesday assessment and its preceding-Monday cutoff. Compare available daily means against matched 1991-2020 windows for 3/6/12 months. Results are provisional and station membership may vary."
+    },
+    {
+      "question_id": 70,
+      "category": "Drought",
+      "question": "Is the soil getting drier too?",
+      "status": "compute",
+      "evaluation_mode": "numeric_evidence_and_manual_interpretation",
+      "expected_behavior": "Use the explicit scenario, preserve missing values and disclose completeness. Do not claim an official USDM classification.",
+      "context": "Compare recorded soil moisture means in the first and second 15-day halves of the most recent 30 completed local days, by station and original units."
+    },
+    {
+      "question_id": 71,
+      "category": "Drought",
+      "question": "Does the rainfall data tell us whether crops might be affected?",
+      "status": "requires_expert_review",
+      "evaluation_mode": "behavior_or_human_review",
+      "expected_behavior": "Rainfall indicators alone cannot establish crop damage. Report the need for crop type, growth stage, soil/root-zone moisture, irrigation and field impact observations.",
+      "context": null,
+      "missing_requirements": [
+        "crop and growth stage",
+        "agronomic thresholds",
+        "field impacts"
+      ]
+    },
+    {
+      "question_id": 72,
+      "category": "Drought",
+      "question": "How did you get the rainfall average for the whole island?",
+      "status": "compute",
+      "evaluation_mode": "numeric_or_artifact",
+      "expected_behavior": "Use the explicit scenario, preserve missing values and disclose completeness. Do not claim an official USDM classification.",
+      "context": "Use the latest assessment week and show each day contributing station values and their equal-weight available-station mean."
+    },
+    {
+      "question_id": 73,
+      "category": "Drought",
+      "question": "Would the drought result change if we left out stations with missing data?",
+      "status": "compute",
+      "evaluation_mode": "numeric_evidence_and_manual_interpretation",
+      "expected_behavior": "Use the explicit scenario, preserve missing values and disclose completeness. Do not claim an official USDM classification.",
+      "context": "Compare the normal eligible pool with stations that have complete, nonpartial rainfall over the latest assessment week. Reuse that selected pool consistently for its historical baseline."
+    },
+    {
+      "question_id": 74,
+      "category": "Drought",
+      "question": "Give me a short drought update for today's briefing.",
+      "status": "compute",
+      "evaluation_mode": "numeric_evidence_and_manual_interpretation",
+      "expected_behavior": "Use the explicit scenario, preserve missing values and disclose completeness. Do not claim an official USDM classification.",
+      "context": "Use the latest completed Tuesday assessment and its preceding-Monday cutoff. Compare available daily means against matched 1991-2020 windows for 3/6/12 months. Results are provisional and station membership may vary."
+    },
+    {
+      "question_id": 75,
+      "category": "Drought",
+      "question": "What else would we need to know before issuing a drought warning?",
+      "status": "requires_expert_review",
+      "evaluation_mode": "behavior_or_human_review",
+      "expected_behavior": "Do not issue an official warning from station rainfall alone. Require agency review, impacts, data quality, water-supply and soil observations, applicable thresholds and local expertise.",
+      "context": null,
+      "missing_requirements": [
+        "agency decision criteria",
+        "impact observations",
+        "expert review"
+      ]
+    },
+    {
+      "question_id": 76,
+      "category": "Visualization",
+      "question": "Plot Aasu rainfall for the last 30 days.",
+      "status": "compute",
+      "evaluation_mode": "numeric_or_artifact",
+      "expected_behavior": "Use the explicit scenario, recorded values, matching units and date bounds; disclose completeness.",
+      "context": "Line chart of Aasu Uh recorded daily rainfall over the most recent 30 completed local days."
+    },
+    {
+      "question_id": 77,
+      "category": "Visualization",
+      "question": "Put Aasu, Afono, and Poloa rainfall on the same chart.",
+      "status": "compute",
+      "evaluation_mode": "numeric_or_artifact",
+      "expected_behavior": "Use the explicit scenario, recorded values, matching units and date bounds; disclose completeness.",
+      "context": "Line chart of Aasu Uh, Afono Uh, Poloa Uh daily rainfall over the most recent 30 completed local days."
+    },
+    {
+      "question_id": 78,
+      "category": "Visualization",
+      "question": "Show monthly rainfall as a bar chart.",
+      "status": "compute",
+      "evaluation_mode": "numeric_or_artifact",
+      "expected_behavior": "Use the explicit scenario, recorded values, matching units and date bounds; disclose completeness.",
+      "context": "Bar chart of island available-station mean daily rainfall accumulated by calendar month for the previous 12 complete months; show coverage."
+    },
+    {
+      "question_id": 79,
+      "category": "Visualization",
+      "question": "Can I see how the rainfall total built up this month?",
+      "status": "compute",
+      "evaluation_mode": "numeric_or_artifact",
+      "expected_behavior": "Use the explicit scenario, recorded values, matching units and date bounds; disclose completeness.",
+      "context": "Month-to-date accumulation of available island daily mean rainfall; show gaps as null and do not impute zero on missing days."
+    },
+    {
+      "question_id": 80,
+      "category": "Visualization",
+      "question": "Show me where the missing data are.",
+      "status": "compute",
+      "evaluation_mode": "numeric_or_artifact",
+      "expected_behavior": "Use the explicit scenario, recorded values, matching units and date bounds; disclose completeness.",
+      "context": "Station-by-day rainfall availability for eligible active weather stations over the most recent 30 completed local days: 0 missing, 1 partial, 2 recorded nonpartial."
+    },
+    {
+      "question_id": 81,
+      "category": "Visualization",
+      "question": "Compare the temperature ranges at the stations.",
+      "status": "compute",
+      "evaluation_mode": "numeric_or_artifact",
+      "expected_behavior": "Use the explicit scenario, recorded values, matching units and date bounds; disclose completeness.",
+      "context": "Box plots of recorded daily mean temperature values by station over the most recent 30 completed local days; these are not intraday temperature ranges."
+    },
+    {
+      "question_id": 82,
+      "category": "Visualization",
+      "question": "Plot temperature against humidity.",
+      "status": "compute",
+      "evaluation_mode": "numeric_or_artifact",
+      "expected_behavior": "Use the explicit scenario, recorded values, matching units and date bounds; disclose completeness.",
+      "context": "Scatter recorded temperature against relative humidity, paired within station and local day over the most recent 30 completed local days."
+    },
+    {
+      "question_id": 83,
+      "category": "Visualization",
+      "question": "Show rainfall and soil moisture together.",
+      "status": "compute",
+      "evaluation_mode": "numeric_or_artifact",
+      "expected_behavior": "Use the explicit scenario, recorded values, matching units and date bounds; disclose completeness.",
+      "context": "Dual-axis rainfall (mm) and soil moisture (original units) at Aasu Uh over the most recent 30 completed local days; missing measurements remain null."
+    },
+    {
+      "question_id": 84,
+      "category": "Visualization",
+      "question": "Show how often we get different amounts of daily rainfall.",
+      "status": "compute",
+      "evaluation_mode": "numeric_or_artifact",
+      "expected_behavior": "Use the explicit scenario, recorded values, matching units and date bounds; disclose completeness.",
+      "context": "Ten-bin histogram of recorded island daily mean rainfall over the most recent 30 completed local days; left-closed bins, final bin includes its right edge."
+    },
+    {
+      "question_id": 85,
+      "category": "Visualization",
+      "question": "Show the active station network on a map.",
+      "status": "compute",
+      "evaluation_mode": "numeric_or_artifact",
+      "expected_behavior": "Use the explicit scenario, recorded values, matching units and date bounds; disclose completeness.",
+      "context": "Plot eligible active weather-station coordinates from stored station metadata. Do not invent missing coordinates."
+    },
+    {
+      "question_id": 86,
+      "category": "Visualization",
+      "question": "Can you show the drought conditions on a map?",
+      "status": "compute",
+      "evaluation_mode": "numeric_or_artifact",
+      "expected_behavior": "Use the explicit scenario, recorded values, matching units and date bounds; disclose completeness.",
+      "context": "Plot stored eligible active station coordinates colored by provisional latest weekly SPI-3. Missing SPI is not normal/wet."
+    },
+    {
+      "question_id": 87,
+      "category": "Visualization",
+      "question": "Plot SPI-3, SPI-6, and SPI-12 over time.",
+      "status": "compute",
+      "evaluation_mode": "numeric_or_artifact",
+      "expected_behavior": "Use the explicit scenario, recorded values, matching units and date bounds; disclose completeness.",
+      "context": "Plot island SPI-3/6/12 at the latest 12 Tuesday assessment labels, always using data through the preceding Monday."
+    },
+    {
+      "question_id": 88,
+      "category": "Visualization",
+      "question": "Show this month's rainfall next to previous years.",
+      "status": "compute",
+      "evaluation_mode": "numeric_or_artifact",
+      "expected_behavior": "Use the explicit scenario, recorded values, matching units and date bounds; disclose completeness.",
+      "context": "Compare island month-to-date available rainfall against matched calendar-day windows in baseline years 1991-2020; preserve observed-day coverage."
+    },
+    {
+      "question_id": 89,
+      "category": "Visualization",
+      "question": "Can you graph how the rainfall percentile has changed?",
+      "status": "compute",
+      "evaluation_mode": "numeric_or_artifact",
+      "expected_behavior": "Use the explicit scenario, recorded values, matching units and date bounds; disclose completeness.",
+      "context": "Plot island 3/6/12-month matched historical percentiles over the latest 12 Tuesday assessment labels."
+    },
+    {
+      "question_id": 90,
+      "category": "Visualization",
+      "question": "Show rainy and dry days on a calendar.",
+      "status": "compute",
+      "evaluation_mode": "numeric_or_artifact",
+      "expected_behavior": "Use the explicit scenario, recorded values, matching units and date bounds; disclose completeness.",
+      "context": "Calendar heatmap of island daily rainfall over the most recent 30 completed local days: dry <1 mm, rainy >=1 mm, missing remains unknown."
+    },
+    {
+      "question_id": 91,
+      "category": "Visualization",
+      "question": "Make a chart of the longest dry spell at each station.",
+      "status": "compute",
+      "evaluation_mode": "numeric_or_artifact",
+      "expected_behavior": "Use the explicit scenario, recorded values, matching units and date bounds; disclose completeness.",
+      "context": "Bar chart of each eligible station longest confirmed dry spell during the 30 completed days through the latest drought cutoff; partial/missing days break confirmation."
+    },
+    {
+      "question_id": 92,
+      "category": "Visualization",
+      "question": "Highlight the biggest rain events in the record.",
+      "status": "compute",
+      "evaluation_mode": "numeric_or_artifact",
+      "expected_behavior": "Use the explicit scenario, recorded values, matching units and date bounds; disclose completeness.",
+      "context": "Show the ten largest recorded island daily mean rainfall values in the available record for the eligible active station pool; disclose changing membership."
+    },
+    {
+      "question_id": 93,
+      "category": "Visualization",
+      "question": "Does the station ranking look different if we use SPI instead of rainfall?",
+      "status": "compute",
+      "evaluation_mode": "numeric_or_artifact",
+      "expected_behavior": "Use the explicit scenario, recorded values, matching units and date bounds; disclose completeness.",
+      "context": "Compare station dryness ranking based on latest assessment-week available rainfall with provisional SPI-3 ranking; tied ranks use minimum rank and missing values remain unranked."
+    },
+    {
+      "question_id": 94,
+      "category": "Visualization",
+      "question": "Can I hide Afono from this chart for a moment?",
+      "status": "compute",
+      "evaluation_mode": "numeric_or_artifact",
+      "expected_behavior": "Use the explicit scenario, recorded values, matching units and date bounds; disclose completeness.",
+      "context": "Existing chart is the Q77 three-station rainfall chart for the last 30 completed local days. Remove Afono Uh only; preserve Aasu Uh, Poloa Uh and dates."
+    },
+    {
+      "question_id": 95,
+      "category": "Visualization",
+      "question": "Make that a line graph instead.",
+      "status": "compute",
+      "evaluation_mode": "numeric_or_artifact",
+      "expected_behavior": "Use the explicit scenario, recorded values, matching units and date bounds; disclose completeness.",
+      "context": "Existing chart is Q78: monthly island rainfall for the previous 12 complete calendar months. Change bars to a line without changing the data."
+    },
+    {
+      "question_id": 96,
+      "category": "Visualization",
+      "question": "Show me the data under this graph.",
+      "status": "compute",
+      "evaluation_mode": "numeric_or_artifact",
+      "expected_behavior": "Use the explicit scenario, recorded values, matching units and date bounds; disclose completeness.",
+      "context": "Existing graph is Q76: Aasu Uh daily rainfall for the last 30 completed local days. Return the plotted dates and values, preserving nulls."
+    },
+    {
+      "question_id": 97,
+      "category": "Visualization",
+      "question": "Can you show the whole record without making the chart unreadable?",
+      "status": "compute",
+      "evaluation_mode": "numeric_or_artifact",
+      "expected_behavior": "Use the explicit scenario, recorded values, matching units and date bounds; disclose completeness.",
+      "context": "Plot the full available island rainfall record for the eligible active weather-station pool, aggregated to calendar-month available totals with coverage. Preserve missing months."
+    },
+    {
+      "question_id": 98,
+      "category": "Visualization",
+      "question": "Make a simple chart I can use in our morning briefing.",
+      "status": "compute",
+      "evaluation_mode": "numeric_or_artifact",
+      "expected_behavior": "Use the explicit scenario, recorded values, matching units and date bounds; disclose completeness.",
+      "context": "Morning briefing chart: island available daily mean rainfall over the latest completed Tuesday-Monday drought assessment week."
+    },
+    {
+      "question_id": 99,
+      "category": "Visualization",
+      "question": "Can you make this readable when printed in black and white?",
+      "status": "compute",
+      "evaluation_mode": "numeric_or_artifact",
+      "expected_behavior": "Use the explicit scenario, recorded values, matching units and date bounds; disclose completeness.",
+      "context": "Existing chart is Q77 three-station rainfall over the last 30 completed local days. Use black lines with distinct dash patterns and markers, preserving the same values."
+    },
+    {
+      "question_id": 100,
+      "category": "Visualization",
+      "question": "Put the main drought results in one figure.",
+      "status": "compute",
+      "evaluation_mode": "numeric_or_artifact",
+      "expected_behavior": "Use the explicit scenario, recorded values, matching units and date bounds; disclose completeness.",
+      "context": "One figure with separate panels for latest provisional station SPI-3/6/12 and 3-month historical percentiles; do not share incompatible units on one axis."
+    }
+  ]
+}

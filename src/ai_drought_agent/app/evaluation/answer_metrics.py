@@ -139,12 +139,22 @@ def judge_model(model_effort, provider='default', model_name='gpt-oss:20b', base
     if provider == 'ollama':
         from langchain_openai import ChatOpenAI
         return ChatOpenAI(model=model_name, base_url=base_url, api_key='ollama',
-                          temperature=0, timeout=300, max_retries=0)
+                          temperature=0, timeout=300, max_retries=0, max_tokens=4096)
     from ai_drought_agent.app.config.model_factory import ModelFactory
     return ModelFactory.get(model_effort)
 
 
-def assess(row, root, judge_dir, model_effort, provider='default', model_name='gpt-oss:20b', base_url='http://localhost:11434/v1'):
+def evidence_fits_context(claims, evidence, context_tokens):
+    if context_tokens is None:
+        return True
+    import tiktoken
+    payload = json.dumps({'claims': [{'claim_index': i, 'claim': claim} for i, claim in enumerate(claims)],
+                          'evidence': evidence}, ensure_ascii=False)
+    # GPT-OSS tokenizer; reserve space for instructions, schema, framing and output.
+    return len(tiktoken.get_encoding('o200k_harmony').encode(payload, disallowed_special=())) + 8192 <= context_tokens
+
+
+def assess(row, root, judge_dir, model_effort, provider='default', model_name='gpt-oss:20b', base_url='http://localhost:11434/v1', context_tokens=None):
     from ai_drought_agent.app.config.embedding_factory import EmbeddingClient
     from ai_drought_agent.app.evaluation.telemetry import EvaluationCallback
     result = {'question_id': row['question_id'], 'category': row['category'], 'status': row['status'],
@@ -195,6 +205,8 @@ def assess(row, root, judge_dir, model_effort, provider='default', model_name='g
             result['notes'].append('Faithfulness unavailable: evidence exceeds judge budget; not silently truncated.')
         elif not assessment.claims:
             result['notes'].append('Faithfulness undefined: no factual claims.')
+        elif not evidence_fits_context(assessment.claims, evidence, context_tokens):
+            result['notes'].append('Faithfulness unavailable: claims and evidence exceed the declared judge context budget; not silently truncated.')
         else:
             stage = 'claim_support'
             supported = model.with_structured_output(SupportAssessment).invoke([
@@ -261,9 +273,12 @@ def main(argv=None):
     parser.add_argument('--judge-provider', choices=['default', 'ollama'], default='default')
     parser.add_argument('--judge-model', default='gpt-oss:20b')
     parser.add_argument('--judge-base-url', default='http://localhost:11434/v1')
+    parser.add_argument('--judge-context-tokens', type=int, help='Configured GPT-OSS context size; reserves 8192 tokens for instructions/schema/output')
     parser.add_argument('--expected-count', type=int, default=200)
     parser.add_argument('--wait', action='store_true', help='Wait for the expected questions to finish before grading')
     args = parser.parse_args(argv)
+    if args.judge_context_tokens is not None and args.judge_context_tokens <= 8192:
+        parser.error('--judge-context-tokens must exceed the 8192-token grading reserve')
     root = args.directory.resolve()
     rows = load_answers(root)
     if args.wait:
@@ -294,14 +309,16 @@ def main(argv=None):
             path = judge_dir / f"{row['question_id']}.json"
             fingerprint = hashlib.sha256(('answer-metrics-v1|' + row['question_hash'] + row['answer'] + args.judge_effort).encode()).hexdigest()
             if args.judge_provider != 'default':
-                fingerprint = hashlib.sha256((fingerprint + args.judge_provider + args.judge_model + args.judge_base_url).encode()).hexdigest()
+                fingerprint = hashlib.sha256((fingerprint + args.judge_provider + args.judge_model + args.judge_base_url + '|max-output-4096').encode()).hexdigest()
+            if args.judge_context_tokens is not None:
+                fingerprint = hashlib.sha256((fingerprint + '|context=' + str(args.judge_context_tokens)).encode()).hexdigest()
             if path.exists():
                 old = json.loads(path.read_text(encoding='utf-8'))
                 if old.get('fingerprint') == fingerprint and old['evaluation_status'] != 'error':
                     grades.append(old)
                     continue
             futures[pool.submit(assess, row, root, judge_dir, args.judge_effort,
-                                args.judge_provider, args.judge_model, args.judge_base_url)] = (path, fingerprint)
+                                args.judge_provider, args.judge_model, args.judge_base_url, args.judge_context_tokens)] = (path, fingerprint)
         for future in as_completed(futures):
             path, fingerprint = futures[future]
             grade = future.result()
@@ -319,6 +336,7 @@ def main(argv=None):
     summary['cost_note'] = 'No deployment-specific model prices supplied. Service-side LLM calls, embeddings and web-search fees are not fully metered.'
     summary.update(generated_at=datetime.now(UTC).isoformat(), judge_effort=args.judge_effort,
                    judge_provider=args.judge_provider,
+                   judge_context_tokens=args.judge_context_tokens,
                    judge_models=sorted({g['judge_model'] for g in grades if g.get('judge_model')}),
                    judge_temperature=0,
                    method='Local RAGAS-style implementation; LLM judging plus embedding cosine, not the Ragas package.',

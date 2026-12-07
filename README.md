@@ -84,7 +84,8 @@ On macOS or Linux, use `cp .env.example .env` for the second command. Edit `.env
 | Setting | Value |
 | --- | --- |
 | `DATABASE_URL` or `db_*` | Supply a PostgreSQL URL, or leave it blank and set `db_name`, `db_user`, `db_password`, `db_host`, and `db_port`. The application and ingestion scripts share these settings. |
-| `MODEL_PROVIDER` | Use `jetstream`, `ollama` for local chat, or a LangChain provider identifier such as `openai`. |
+| `MODEL_PROVIDER` | Optional fallback provider, defaulting to `jetstream` when absent or blank. Tier-specific providers take precedence. Supports `ollama` and LangChain provider identifiers such as `openai`. |
+| `LOW_MODEL_PROVIDER`, `MEDIUM_MODEL_PROVIDER`, `HIGH_MODEL_PROVIDER` | Override the provider per effort tier. Blank values inherit `MODEL_PROVIDER`. `jetstream2` is also accepted as an alias for `jetstream`. |
 | `OLLAMA_BASE_URL`, `OLLAMA_DOCKER_BASE_URL` | Ollama's OpenAI-compatible chat endpoint: `http://localhost:11434/v1` on the host, `http://host.docker.internal:11434/v1` in Compose. Local Ollama needs no real API key. |
 | `LOW_MODEL`, `MEDIUM_MODEL`, `HIGH_MODEL` | Model IDs available from the selected provider. The visualization workflow uses the medium model and requires structured output support. |
 | Provider credentials | For Jetstream, fill in `JETSTREAM_API`. For other providers, configure the credential expected by the provider integration in your shell, such as `OPENAI_API_KEY`. |
@@ -92,14 +93,125 @@ On macOS or Linux, use `cp .env.example .env` for the second command. Edit `.env
 
 Keep real credentials and connection strings in your local `.env` or shell environment.
 
-To use local Ollama for the agent, run `ollama pull gpt-oss:20b`, set
-`MODEL_PROVIDER=ollama` and `LOW_MODEL`, `MEDIUM_MODEL`, `HIGH_MODEL` to
+To use local Ollama for every tier, run `ollama pull gpt-oss:20b`, set
+`MODEL_PROVIDER=ollama`, leave the three provider overrides blank, and set `LOW_MODEL`, `MEDIUM_MODEL`, `HIGH_MODEL` to
 `gpt-oss:20b`, then restart the Python process or run
 `docker compose up -d --build api mcp`. The same workflow and model tiers are used.
 Ollama must be running and reachable from Docker. Embedding and evaluation judge
 settings remain separate from the agent provider.
 
+For mixed local/cloud operation, use:
+
+```dotenv
+LOW_MODEL_PROVIDER=ollama
+LOW_MODEL=gpt-oss:20b
+MEDIUM_MODEL_PROVIDER=jetstream
+MEDIUM_MODEL=gpt-oss-120b
+HIGH_MODEL_PROVIDER=jetstream
+HIGH_MODEL=gpt-oss-120b
+ROUTER_EFFORT=low
+EXPLORE_EFFORT=low
+JETSTREAM_RPM=12
+JETSTREAM_TPM=120000
+LLM_MAX_OUTPUT_TOKENS=4096
+LLM_MAX_RETRIES=3
+```
+
+Routing, conversation, and simple observation exploration then run locally;
+analysis, visualization planning, and research use the configured cloud tiers.
+Ollama must support tool calling and structured output for the selected model.
+Restart host Python processes after editing `.env`. For Compose, run
+`docker compose up -d --build api mcp`; containers use `OLLAMA_DOCKER_BASE_URL`.
+
+Cloud calls are paced evenly by RPM and share a rolling 60-second TPM budget.
+Each attempt reserves the UTF-8 byte length of the full request JSON plus the
+maximum output tokens. This deliberately conservative estimate includes messages,
+tool schemas, and structured-output schemas; it is not exact tokenizer usage.
+Oversized reservations fail before sending rather than waiting forever. Reduce
+context/output size or raise the configured TPM budget when that occurs.
+`OPENAI_RPM`/`OPENAI_TPM` control direct OpenAI calls; `OLLAMA_RPM`/`OLLAMA_TPM`
+default to zero (disabled). These budgets apply to OpenAI-compatible chat requests
+from ModelFactory, not embeddings or external evaluation clients.
+
+The SDK owns bounded retries (`LLM_MAX_RETRIES`, default 3); agent middleware
+does not retry exhausted model calls. HTTP 429 responses produce a warning with
+provider, error code/type, request ID, and Retry-After, without raw payloads.
+Requests share a cooldown honoring Retry-After or exponential backoff with jitter
+(`LLM_RETRY_INITIAL_SECONDS=2`, `LLM_RETRY_MAX_SECONDS=60`).
+`LLM_MAX_QUEUE_SECONDS=180` bounds local admission waits per attempt. Interactive
+CLI sessions remain open after exhausted HTTP 429 retries; one-shot CLI calls
+exit with status 75. Other errors continue to raise normally.
+
+Limits are shared across tiers and threads within one Python process. Separate
+CLI sessions, API worker processes, and containers have independent budgets;
+divide budgets between them if they share the same provider quota. The example
+values are application pacing settings, not verified Jetstream account quotas.
+Provider congestion can still cause 429 even with conservative local budgets.
+
 ## Run the agent
+
+### LangSmith tracing
+
+LangSmith captures the CLI and HTTP chat workflow, nested agents, model calls,
+tool arguments/results, errors, latency, and model-reported token usage. Create
+a LangSmith API key at https://smith.langchain.com and set these in local `.env`:
+
+```dotenv
+LANGSMITH_TRACING=true
+LANGSMITH_API_KEY=your-langsmith-api-key
+LANGSMITH_ENDPOINT=https://api.smith.langchain.com
+LANGSMITH_AGENT_ID=as-drought-agent
+LANGSMITH_AGENT_ENVIRONMENT=local
+```
+
+For the agent-based quickstart, set `LANGSMITH_AGENT_ID=as-drought-agent`
+and `LANGSMITH_AGENT_ENVIRONMENT=local`, using the registered agent ID from
+your LangSmith setup. Agent addressing takes precedence over `LANGSMITH_PROJECT`;
+the integration never passes both destinations to the SDK. Workspace ID is
+optional unless required by your API key's scope. A 403 alone does not prove
+that Workspace ID is missing. `ANTHROPIC_API_KEY` in the generic Deep Agents
+quickstart selects its example model provider; this project's Ollama/Jetstream
+models do not require an Anthropic key for tracing.
+Remove `LANGSMITH_PROJECT`, `LANGCHAIN_PROJECT`, and `LANGCHAIN_SESSION` from
+the agent runtime's `.env` and shell. For a project-based workspace instead,
+unset `LANGSMITH_AGENT_ID` and set `LANGSMITH_PROJECT` to the desired project.
+Every CLI/API turn carries both `thread_id` and `session_id` metadata, including
+nested model and tool runs. The tracing setup follows the maintained
+`langchain-agent-tracing` skill (the replacement for `langsmith-trace`).
+
+Restart the CLI, or rebuild/recreate the API containers with
+`docker compose up -d --build api mcp`. Run a chat request, then open the selected
+project in LangSmith. CLI turns share the CLI session ID; HTTP turns share the
+returned conversation ID through `session_id` metadata, so follow-ups can be
+viewed together. Open the Explorer's `get_observations` tool run to inspect
+the exact station, variable, dates, returned rows, and validation result.
+The local `scripts/trace_chat.py` diagnostic runner uses the same integration.
+
+Tracing defaults to disabled. `.env` settings are passed to the LangSmith client
+explicitly, so shell exports are unnecessary. Leave credentials out of Git.
+When enabled, prompts, tool arguments, observation results, and responses are
+sent to your configured LangSmith destination. Set `LANGSMITH_HIDE_INPUTS=true`
+and/or `LANGSMITH_HIDE_OUTPUTS=true` to omit those payloads. Set
+`LANGSMITH_TRACING_SAMPLING_RATE` between 0 and 1 to reduce trace volume
+(default 1). Set `LANGSMITH_WORKSPACE_ID` if your API key requires an explicit
+workspace, and adjust `LANGSMITH_ENDPOINT` for regional/self-hosted deployments.
+Tracing records existing model requests; it does not add inference calls.
+No LangSmith key or project is created automatically.
+
+For HTTP 401/403, confirm the API key has trace-write access to the selected
+destination. Set `LANGSMITH_WORKSPACE_ID` only if the key's scope requires an
+explicit workspace. Ensure
+the endpoint matches your workspace region (US, EU, or APAC). Check access
+without submitting any traces using `uv run python scripts/check_langsmith.py`.
+A successful read check does not establish trace-write permissions. After an
+authorization rejection, subsequent turns in the same process run without
+tracing; fix the configuration and restart to resume uploads. Errors from an
+already-buffered upload can still appear during the failing turn. Set
+`LANGSMITH_TRACING=false` to disable tracing explicitly while troubleshooting.
+
+Implementation follows the official LangSmith
+[programmatic tracing guide](https://docs.langchain.com/langsmith/trace-without-env-vars)
+and [LangGraph observability guide](https://docs.langchain.com/oss/python/langgraph/observability).
 
 Frontend chatboxes can call `POST /api/v1/chat` on the existing FastAPI server.
 Send `{"message":"your question"}` and reuse the returned `conversation_id` for
@@ -134,6 +246,49 @@ Try these prompts for exploration, analysis, and visualization.
 - Plot daily temperature at NSTU for the last 30 days.
 
 Pass a question as an argument to test one turn, for example `uv run python scripts/chat.py "What variables are available?"`.
+
+Requests such as "give me the rainfall in Aasu in Jan 2026" show recorded observations
+through Explorer. Ask for "total rainfall" or "average" to calculate statistics;
+ask to "plot" for a chart. A past date alone does not trigger historical-normal
+comparisons or drought assessment. Those tools are enabled only when the request
+calls for them. Observation previews disclose truncation and missing records.
+
+The graph and agent entry points are unchanged. Within `ExploreAgent`, observation
+requests now use a required validated selection, bounded read-only repository
+query, evidence checks, and a directly rendered table. Common catalog station/
+variable/calendar periods need no model call after routing; unfamiliar date
+phrasing uses a compact structured planner, which can request clarification.
+Catalog and availability questions retain the existing tool-calling path.
+The last successful selection is stored for CLI and HTTP follow-ups, scoped to
+each conversation. Missing station/variable/date fields do not silently default
+to another station or period. Daily records use inclusive `local_date` bounds
+and `interval_seconds=86400`; raw/all-cadence and hourly requests are explicit.
+Explicit fields override the previous selection. Named months with relative
+years ("January last year", "March through November this year", "February two
+years ago") are resolved from the current American Samoa date before any
+previous-selection year is inherited. Unresolved model plans request missing
+fields; they cannot supply claims about database availability without a query.
+
+Observation results distinguish `ok`, `empty`, `invalid_selection`,
+`validation_failed`, and `query_failed`. Only a successful matching query may
+produce an empty-data statement. Errors never imply missing measurements, and
+zero/partial records preserve their values and quality flags. Previews are
+limited to 100 rows (or a smaller `MAX_ROWS`) with explicit truncation notices.
+The executable regression cases are in `tests/test_chat_observations.py`.
+
+Coverage/date-bound/cadence tables also use a required query-backed path inside
+`ExploreAgent`. Per-station coverage uses `detail=summary`, with each station's
+own recorded dates, cadence, and row count; network-wide bounds are never copied
+to individual stations. Global bounds and cadence requests retain their distinct
+result shapes. Selected stations without records are reported separately, and
+paginated summary results are collected before rendering. These checks apply
+even when the router mislabels a coverage request as observations. Yearly
+availability figures retain the existing visualization delegation path.
+
+Run the offline scope checks with `uv run pytest tests/test_request_scope.py`.
+To check routing against your configured model endpoint, set
+`$env:RUN_LIVE_AGENT_TESTS="1"` in PowerShell and run
+`uv run pytest tests/test_router_agent.py`. These live checks make model requests.
 
 ### Generate a chart
 
@@ -184,3 +339,34 @@ For the local-document research implementation, follow the [RAG bootcamp (Days 1
 The project's original source code is licensed under the [MIT License](LICENSE).
 Third-party dependencies, datasets, and referenced publications retain their own
 licenses and terms.
+
+## Availability visualization
+
+Chat supports yearly record-count heatmaps, bar charts, and line charts across catalog stations.
+For example: `Draw a heatmap of available rainfall data by year for all stations`.
+Both the Explorer and Visualization graph routes handle this selection directly from catalog and
+paginated yearly availability evidence. No single-station planning or generated chart code is
+needed. Years between the first and last records remain visible, including zero-count years;
+selected stations without records remain visible too. Variables and sampling intervals are separate
+series. Counts include partial readings and do not represent rainfall amounts or completeness
+percentages. Existing configured station exclusions still apply to the agent catalog.
+
+The Explorer builds yearly charts from one complete aggregate database snapshot, rather than
+repeating the aggregation for every 100-row transport page. Charts allow up to 20,000 selected
+station/variable/cadence/year rows; the 1,000-row Markdown table limit does not apply to charts.
+The MCP tool retains its paginated response contract for external callers.
+
+An explicit range such as `from 2017 to 2026` filters the yearly chart inclusively. Relative-year
+and month-level coverage filters currently require clarification rather than being silently ignored.
+Measurement charts retain their single-station workflow and allow at most 366 days.
+
+
+## Visualization metrics and request coverage
+
+Yearly availability supports recorded-row counts and explicitly requested
+available/missing-day percentages. Weather/stream category, station status,
+calendar window and chart type are preserved. Percentage evidence counts distinct
+recorded local days, with leap-year and current-year handling; it is not inferred
+from raw row counts. Measurement requests preserve line, area, bar, histogram,
+box and scatter styles. See [visualization behavior](docs/visualization-behavior.md)
+for the exact metric definition, scope and supported requests.
