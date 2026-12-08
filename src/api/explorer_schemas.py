@@ -48,6 +48,7 @@ class ExplorerStatistic(BaseModel):
 
 
 class ExplorerChartPoint(BaseModel):
+    variable_code: str | None = None
     date: date
     station_code: str
     station_name: str

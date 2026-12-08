@@ -11,6 +11,7 @@ class ExplorerSelection(BaseModel):
     station_codes: list[str] = Field(min_length=1, max_length=50)
     variable_codes: list[str] = Field(min_length=1, max_length=10)
     resolution: Literal["daily", "weekly", "monthly"] = "daily"
+    statistic: Literal["metadata", "sum", "mean", "min", "max"] = "metadata"
 
     @model_validator(mode="after")
     def valid_period(self):
@@ -25,7 +26,12 @@ class ExplorerSelection(BaseModel):
 
 class ExplorerScope(ExplorerSelection):
     chart_type: Literal["line", "bar", "compare", "scatter"] = "line"
-    statistic: Literal["metadata", "sum", "mean", "min", "max"] = "metadata"
+
+    @model_validator(mode='after')
+    def valid_chart_variables(self):
+        if self.chart_type == 'scatter' and len(self.variable_codes) != 2:
+            raise ValueError('Scatterplots require exactly two variables. Use separate time series for other selections.')
+        return self
 
 
 class ExplorerQuestion(BaseModel):

@@ -1,8 +1,11 @@
 """HTTP access to the same agent used by the terminal chat."""
 from typing import Annotated
 from uuid import UUID
+import json
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi.responses import StreamingResponse
+from starlette.background import BackgroundTask
 
 from api.chat_schemas import ChatRequest, ChatResponse
 from ai_drought_agent.app.services.chat_service import ChatError, ChatService
@@ -16,6 +19,27 @@ def get_chat_service(request: Request) -> ChatService:
 
 
 Service = Annotated[ChatService, Depends(get_chat_service)]
+
+
+@router.post('/stream', response_class=StreamingResponse,
+             responses={200: {'content': {'text/event-stream': {}}}},
+             summary='Stream public agent activity, draft answer text, evidence and the reviewed final reply')
+def stream_chat(request: ChatRequest, service: Service):
+    try:
+        events = service.stream(request.message, request.conversation_id)
+    except ChatError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail, headers=exc.headers) from None
+
+    def encode():
+        try:
+            for event in events:
+                yield 'data: ' + json.dumps(event, ensure_ascii=False, allow_nan=False) + '\n\n'
+        finally:
+            events.close()
+
+    return StreamingResponse(encode(), media_type='text/event-stream', background=BackgroundTask(events.close), headers={
+        'Cache-Control': 'no-cache, no-store', 'X-Accel-Buffering': 'no',
+    })
 
 
 @router.post('', response_model=ChatResponse, summary='Send a message to the routed AI agent',

@@ -47,12 +47,12 @@ async def test_graph_passes_requested_scope_to_analytics(monkeypatch):
     assert await nodes._run_analysis([HumanMessage(content="Was rainfall below normal?")], decision) == "report"
     assert factory.call_args.kwargs == {
         "drought_assessment": False, "research_enabled": False, "rag_required": False,
-        "historical_comparison": True, "charts_requested": False,
+        "historical_comparison": True, "charts_requested": True,
     }
 
 
 @pytest.mark.asyncio
-async def test_unrequested_charts_are_not_rendered(monkeypatch):
+async def test_numeric_analysis_always_renders_even_with_legacy_false_flag(monkeypatch):
     monkeypatch.setattr(module, "create_deep_agent", Mock())
     monkeypatch.setattr(module.ModelFactory, "get", Mock())
     agent = module.AnalyticsAgent([], charts_requested=False)
@@ -62,9 +62,11 @@ async def test_unrequested_charts_are_not_rendered(monkeypatch):
                           charts=[{"title": "Unrequested", "kind": "bar", "table": "summary_table",
                                    "x": "Rainfall (mm)", "y": "Rainfall (mm)"}])
     agent._collect_report = AsyncMock(return_value={"structured_response": draft, "messages": []})
-    agent.visualization = SimpleNamespace(analysis_figures=Mock())
+    render = Mock(wraps=agent.visualization.analysis_figures)
+    agent.visualization = SimpleNamespace(analysis_figures=render)
     agent.judge = SimpleNamespace(review=AsyncMock(return_value=SimpleNamespace(issues=[])))
     result = await agent.ainvoke("Total rainfall?")
-    agent.visualization.analysis_figures.assert_not_called()
-    assert result["structured_response"].visualizations == []
+    render.assert_called_once_with(draft)
+    assert len(result["structured_response"].visualizations) == 1
+    assert result['structured_response'].visualizations[0].figure['data'][0]['y'] == [12]
     assert result["structured_response"].visualization_note is None

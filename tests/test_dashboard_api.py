@@ -295,7 +295,8 @@ def test_health_readiness_database_failures_and_cors(api_db, monkeypatch):
 def test_openapi_documents_all_dashboard_contracts(api_db):
     client, _, _ = api_db
     spec = client.get("/openapi.json").json()
-    assert len(spec["paths"]) == 22
+    assert len(spec["paths"]) == 23
+    assert 'text/event-stream' in spec['paths']['/api/v1/chat/stream']['post']['responses']['200']['content']
     assert spec["paths"]["/api/v1/dashboard"]["get"]["responses"]["200"]["content"]["application/json"]["schema"]["$ref"].endswith("DashboardOut")
 
 

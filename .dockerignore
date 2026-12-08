@@ -13,6 +13,8 @@
 !dashboard/*.css
 !dashboard/src/
 !dashboard/src/**
+!dashboard/public/
+!dashboard/public/**
 !pyproject.toml
 !uv.lock
 !README.md

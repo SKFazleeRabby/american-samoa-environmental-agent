@@ -34,6 +34,8 @@ def route_node(state):
     if state.get('observation_selection'):
         prompt = 'Previous validated observation selection: ' + json.dumps(state['observation_selection']) + '\n' + prompt
     decision = router.route(prompt)
+    if decision.route == 'analytic' and not decision.visualization_required:
+        decision = decision.model_copy(update={'visualization_required': True})
     # Availability charts are a structured metadata operation, not a measurement plan.
     from ai_drought_agent.app.services.chat_availability_service import availability_detail
     from ai_drought_agent.app.services.availability_metrics import chart_requested
@@ -102,7 +104,7 @@ async def _run_analysis(messages, decision=None):
             research_enabled=bool(decision and decision.web_required),
             rag_required=bool(decision and decision.rag_required),
             historical_comparison=bool(decision and decision.historical_comparison_required),
-            charts_requested=bool(decision and decision.visualization_required),
+            charts_requested=True,
         )
         result = await agent.ainvoke(messages[-1].text, history=messages[:-1])
         return result["structured_response"]

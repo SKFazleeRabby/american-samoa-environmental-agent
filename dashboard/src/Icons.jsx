@@ -1,5 +1,8 @@
 import React from 'react';
 export default function Icons() { return (<svg className="icon-definitions" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>
+    <symbol id="pip" viewBox="0 0 24 24"><path d="M5 11c-2-6 3-10 7-7 5-4 11 1 8 7 1 5-3 9-8 9s-9-4-7-9Zm8 9c3 4 9 0 7-3"/><circle cx="8" cy="8" r="2"/><circle cx="16" cy="8" r="2"/><path d="M9 14q3 3 6 0"/></symbol>
+    <symbol id="analyst" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m6 15 5-7 6 7M6 15h11"/><circle cx="11" cy="8" r="1.5"/><circle cx="6" cy="15" r="1.5"/><circle cx="17" cy="15" r="1.5"/></symbol>
+    <symbol id="more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></symbol>
     <symbol id="bookmark" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4Z"/></symbol>
     <symbol id="share" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="5" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8 11 7-4M8 13l7 4"/></symbol>
     <symbol id="layers" viewBox="0 0 24 24"><path d="m12 3 10 5-10 5L2 8Zm-10 9 10 5 10-5M2 16l10 5 10-5"/></symbol>

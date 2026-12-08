@@ -1,5 +1,14 @@
 export const SAVED_QUERY_KEY = 'drought-explorer-saved-queries-v1';
 
+export function explorerErrorMessage(message) {
+  const text = String(message || 'The query could not be completed. Please try again.');
+  // Keep the actionable validation instruction without Python/Pydantic diagnostics.
+  const valueError = text.match(/Value error,\s*([^\n]+?)(?=\s*\[type=|\n|$)/);
+  if (valueError) return valueError[1].trim();
+  if (/validation errors? for ExplorerScope/i.test(text)) return 'Check your stations, variables, and dates, then try again.';
+  return text;
+}
+
 function validScope(scope) {
   const validDate = date => typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date) && Number.isFinite(Date.parse(date)) && new Date(date).toISOString().slice(0,10) === date;
   return scope && validDate(scope.start_date) && validDate(scope.end_date) && scope.start_date <= scope.end_date && (Date.parse(scope.end_date)-Date.parse(scope.start_date))/86400000 < 366
@@ -48,4 +57,14 @@ export function rainfallAnswer(result) {
   const rows = result.summary_table.filter(row=>row.variable_code === 'precipitation' && typeof row.value === 'number' && Number.isFinite(row.value));
   if (!rows.length || rows.some(row=>row.aggregation !== 'sum' || row.unit !== rows[0].unit)) return null;
   return {value:rows.reduce((total,row)=>total+row.value,0),unit:rows[0].unit,stations:rows.length};
+}
+
+export function explorerChartView(result, variableCode) {
+  const variable = result.variables.find(item => item.code === variableCode) || result.variables[0];
+  return {...result,
+    variables: [variable, ...result.variables.filter(item => item.code !== variable.code)],
+    chart_data: result.chart_data.filter(point => point.variable_code
+      ? point.variable_code === variable.code
+      : variable.code === result.variables[0].code),
+  };
 }

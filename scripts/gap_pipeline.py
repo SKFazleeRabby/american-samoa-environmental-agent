@@ -395,6 +395,7 @@ def main(argv=None):
         if not args.dry_run and not conn.execute("SELECT pg_try_advisory_lock(hashtext('hcdp-gap-fill')) AS acquired").fetchone()['acquired']:
             raise RuntimeError('Another gap-fill worker is already active')
         if not args.dry_run:
+            daily.register_mesonet_sensors(conn)
             register_source(conn)
             register_gml(conn)
         sources = daily.source_rows(conn, args.stations, args.variables)

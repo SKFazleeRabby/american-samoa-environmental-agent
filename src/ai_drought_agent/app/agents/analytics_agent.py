@@ -32,12 +32,14 @@ _BASELINE_TOOLS = {"compare_historical_rainfall", "calculate_percent_of_normal",
 class AnalyticsAgent:
     def __init__(self, tools, *, drought_assessment: bool = False, research_enabled: bool = False,
                  rag_required: bool = False, historical_comparison: bool = False,
-                 charts_requested: bool = False):
+                 charts_requested: bool = True):
         self.evidence_ledger = EvidenceLedger()
         self.rag_required = rag_required
         self.visualization = VisualizationService()
         self.judge = AnalysisJudge()
-        self.charts_requested = charts_requested
+        # Retain the keyword for existing callers; numeric analyses always have
+        # supporting figures, independently of the router's optional-chart flag.
+        self.charts_requested = True
         # Keep unrelated scientific tools out of the model's action space.
         blocked_tools = set()
         if not drought_assessment:
@@ -103,11 +105,13 @@ class AnalyticsAgent:
                     if drought_assessment or historical_comparison else
                     "Do not calculate drought indices, historical percentiles, or percent-of-normal. "
                 )
-                + (
-                    "Create only charts supporting the requested figure, using existing table evidence. "
-                    if charts_requested else
-                    "No chart was requested. Return charts=[]; do not gather additional data for figures. "
-                )
+                + "Every numeric analysis needs a useful supporting visualization from existing table evidence. "
+                "Choose the main measurement comparison first; add a separate coverage chart when relevant and supported. "
+                "Never mix rainfall amounts and coverage percentages on the same axis or collect extra data just to draw a chart. "
+                "Explain what the findings mean rather than reciting table cells: give the direction and magnitude of the contrast, "
+                "the coverage/quality conditions that support or limit comparison, and the practical scope of the conclusion. "
+                "Arithmetic differences, ratios and percentages may be derived from verified values; state the reference denominator. "
+                "Complete day coverage does not prove full intraday completeness, calibrated instruments, causation, or statistical significance. "
                 + "For every analysis, including hydrology and any other station variable, finish "
                 "by returning the AnalysisDraft schema. Use tool-backed evidence in the summary table; "
                 "leave detail_table empty if no additional detail is needed. Keep units in headings "
@@ -117,7 +121,7 @@ class AnalyticsAgent:
                 'Chart requests reference those tables, e.g. {"title":"Rainfall",'
                 '"table":"summary_table","kind":"bar","x":"Station","y":"Rainfall (mm)"}. '
                 "These examples show format only, not measurements. "
-                "When charts are requested, choose useful chart types from line, scatter, dot, box, histogram, area, and bar. "
+                "Choose useful chart types from line, scatter, dot, box, histogram, area, and bar. "
                 "Use varied colors and chart types when the data supports them, with exact table column names. "
                 "Keep missing data as null and explain gaps in the detailed analysis. "
                 "Use the smallest sufficient evidence: database summaries for complete-period statistics; "
@@ -158,7 +162,16 @@ class AnalyticsAgent:
         result = await self._collect_report(inputs)
         draft = result.get("structured_response")
 
-        figures = self.visualization.analysis_figures(draft) if self.charts_requested else []
+        figures = self.visualization.analysis_figures(draft)
+        from langgraph.config import get_stream_writer
+        try:
+            writer = get_stream_writer()
+        except RuntimeError:
+            writer = None
+        if writer:
+            if figures:
+                writer({'activity': 'charts', 'visualizations': [f.model_dump(mode='json') for f in figures]})
+            writer({'activity': 'review'})
         review = await self.judge.review(question, draft, result["messages"])
         content = draft.model_dump(exclude={"charts"})
         verified, citation_issues = self.evidence_ledger.verify(draft.document_citations)
@@ -180,10 +193,12 @@ class AnalyticsAgent:
         result["narrative_review"] = review
         if citation_issues:
             content["detail_analysis"] += "\n\nDocument evidence limitations\n\n" + "\n".join(citation_issues)
+        for field in ('summary', 'detail_analysis'):
+            content[field] = AnalysisJudge.normalize_comparison_units(content[field], draft)
         result["structured_response"] = AnalysisAnswer(
             **content,
             visualizations=figures,
-            visualization_note=("No numeric data was available to plot." if self.charts_requested and not figures else None),
+            visualization_note=("No supported numeric table data was available to plot." if not figures else None),
         )
         return result
 

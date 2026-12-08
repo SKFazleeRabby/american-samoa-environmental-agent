@@ -7,5 +7,8 @@ import '../workspace.css';
 import '../dashboard.css';
 import '../dashboard-refinements.css';
 import '../explorer-design.css';
+import '../analyst-design.css';
+import '../analyst-refinements.css';
+import '../explorer-refinements.css';
 
 createRoot(document.getElementById('root')).render(<React.StrictMode><Workspace /></React.StrictMode>);

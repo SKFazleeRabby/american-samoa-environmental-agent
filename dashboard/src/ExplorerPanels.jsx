@@ -1,6 +1,7 @@
 import React from 'react';
 import { dateLabel, number } from './data.js';
 import InfoTip from './InfoTip.jsx';
+import ExplorerComposer from './ExplorerComposer.jsx';
 
 const Icon = ({name}) => <svg aria-hidden="true"><use href={`#${name}`} /></svg>;
 export const explorerExamples = [
@@ -11,7 +12,7 @@ export const explorerExamples = [
 ];
 
 export function ExplorerTopBar() {
-  return <header className="ex-reference-header"><div><strong>Drought Decision Dashboard</strong><span>American Samoa · Monitoring &amp; Analysis</span></div><nav aria-label="Explorer workspace navigation"><a href="#dashboard">Dashboard</a><a href="#explorer" aria-current="page">Data Explorer</a><a href="#analyst">AI Analyst</a></nav><InfoTip label="About Data Explorer"><p>Explore database observations, inspect charts and tables, and download complete query results. Open AI Analyst for drought assessment and research.</p></InfoTip></header>;
+  return <header className="ex-reference-header"><div><Icon name="pin" /><span>American Samoa</span><small>Station observation workspace</small></div><InfoTip label="About Data Explorer"><p>Explore database observations, inspect charts and tables, and download complete query results. Open AI Analyst for drought assessment and research.</p></InfoTip></header>;
 }
 
 export function WeeklyGlance({overview}) {
@@ -29,6 +30,6 @@ export function WeeklyGlance({overview}) {
   </section>;
 }
 
-export function AskPanel({question,setQuestion,prompt,ask,querying,overview,contextText}) {
-  return <section className="ex-ask-panel" aria-label="Ask a question"><div className="ex-ask-main"><div className="ex-section-title"><Icon name="chat" /><div><h2>Ask a question</h2><p>Explore observations in natural language. Get summaries, comparisons, and visualizations.</p></div></div><form className="ex-question-form" onSubmit={event=>{event.preventDefault();ask();}}><label className="ex-sr-only" htmlFor="ex-prompt">Ask your data</label><textarea ref={prompt} id="ex-prompt" value={question} maxLength={2000} placeholder="e.g., How much rainfall did each station receive this week?" onChange={event=>setQuestion(event.target.value)} onKeyDown={event=>{if(event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing){event.preventDefault();ask();}}} /><div className="ex-composer-actions"><span>Enter to run · Shift+Enter for a new line</span><button className="ex-button primary" disabled={querying || !overview || !question.trim()}><Icon name="send" />{querying ? 'Running…' : 'Run query'}</button></div></form></div><div className="ex-example-row"><strong>Try an example:</strong>{explorerExamples.map(item=><button key={item.label} className="ex-example-chip" disabled={querying || !overview} onClick={()=>ask(item.question)}><Icon name={item.icon} />{item.label}</button>)}</div><div className="ex-ask-footer"><span>{contextText}</span><a href="#analyst">Drought indices &amp; historical analysis: AI Analyst</a></div></section>;
+export function AskPanel({question,setQuestion,prompt,ask,querying,overview,contextText,panelRef,feedback,docked}) {
+  return <section ref={panelRef} className="ex-ask-panel" aria-label="Ask a question" inert={docked || undefined} aria-hidden={docked || undefined}><div className="ex-ask-main"><div className="ex-section-title"><Icon name="chat" /><div><h2>Ask a question</h2><p>Explore observations in natural language. Get summaries, comparisons, and visualizations.</p></div></div><ExplorerComposer question={question} setQuestion={setQuestion} inputRef={prompt} ask={ask} querying={querying} overview={overview} {...feedback} /></div><div className="ex-example-row"><strong>Try an example:</strong>{explorerExamples.map(item=><button key={item.label} className="ex-example-chip" disabled={querying || !overview} onClick={()=>ask(item.question)}><Icon name={item.icon} />{item.label}</button>)}</div><div className="ex-ask-footer"><span>{contextText}</span><a href="#analyst">Drought indices &amp; historical analysis: AI Analyst</a></div></section>;
 }

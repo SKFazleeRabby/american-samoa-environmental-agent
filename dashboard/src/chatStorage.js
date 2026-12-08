@@ -18,6 +18,8 @@ export function loadConversations(storage) {
           status: m.status === 'pending' ? 'failed' : m.status,
           error: m.status === 'pending' ? 'The previous request did not finish in this browser. The server may still be processing.' : m.error,
           visualizations: Array.isArray(m.visualizations) ? m.visualizations.filter(v => typeof v?.title === 'string' && Array.isArray(v?.figure?.data)) : [],
+          evidence: Array.isArray(m.evidence) ? m.evidence.filter(e=>e && typeof e.id === 'string' && typeof e.title === 'string').slice(0,40) : [],
+          activity: Array.isArray(m.activity) ? m.activity.filter(e=>e && typeof e.label === 'string').slice(-20) : [],
           attachments: Array.isArray(m.attachments) ? m.attachments.filter(f => f && typeof f.id === 'string' && typeof f.name === 'string' && Number.isFinite(f.size)) : [] })) }));
   } catch { return []; }
 }

@@ -22,7 +22,7 @@ class AnalysisTable(BaseModel):
 
 
 class AnalysisContent(BaseModel):
-    summary: str = Field(min_length=1, description="Direct answer, main findings, and priority locations when supported.")
+    summary: str = Field(min_length=1, description="Direct interpretation: direction and magnitude of the main finding, why its coverage/quality permits or limits the comparison, and what it means within the supported scope. Do not merely repeat table values.")
     summary_table: AnalysisTable
     detail_analysis: str = Field(min_length=1, description="Evidence, interpretation, periods, sources, and limitations.")
     detail_table: AnalysisTable
@@ -40,7 +40,7 @@ class AnalysisChartRequest(BaseModel):
 
 class AnalysisDraft(AnalysisContent):
     charts: list[AnalysisChartRequest] = Field(
-        description="Charts requested by the user and supported by the answer tables; otherwise an empty list."
+        description="Supporting charts for every numeric analysis, using exact answer-table columns. Use an empty list only when no supported numeric evidence can be plotted."
     )
 
 

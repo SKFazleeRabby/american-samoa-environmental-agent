@@ -342,6 +342,14 @@ licenses and terms.
 
 ## Availability visualization
 
+Numeric AI Analyst reports include supporting figures by default, even without an explicit chart
+request. Figures use the existing verified tables; no extra observation query is needed just for
+plotting. A missing or invalid chart request falls back to the main numeric summary table.
+When numeric evidence is unavailable, the report explains that limitation instead of inventing a chart.
+Narrative review checks that explanations describe the magnitude and meaning of a finding, account
+for coverage and partial readings, and distinguish recorded differences from causes or statistical
+significance. Two-row comparison arithmetic is supplied deterministically to the existing review call.
+
 Chat supports yearly record-count heatmaps, bar charts, and line charts across catalog stations.
 For example: `Draw a heatmap of available rainfall data by year for all stations`.
 Both the Explorer and Visualization graph routes handle this selection directly from catalog and

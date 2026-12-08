@@ -17,6 +17,29 @@ YEAR_REFERENCE = re.compile(r'\b(?:(last|previous|this|current|next|following)\s
                             r'(\d+|' + '|'.join(YEAR_WORDS) + r')\s+years?\s+ago)\b')
 
 
+def calendar_year_period(question: str, today: date, completed_through: date):
+    """A broad current-year request means year-to-date; explicit future dates stay invalid.
+
+    Leave month/day, rolling-window and multi-year grammar to their own parsers.
+    """
+    if re.search(MONTH_PATTERN, question) or re.search(
+        r'\b(?:since|until|before|after|quarter|quarters|weeks?|days?|ago)\b|\d{4}-\d{2}-\d{2}', question):
+        return None
+    years = re.findall(r'\b(?:19|20)\d{2}\b', question)
+    references = list(YEAR_REFERENCE.finditer(question))
+    if len(years) > 1 or len(references) > 1 or (years and references):
+        return None
+    if years:
+        year = int(years[0])
+    elif references and references[0][1]:
+        year = today.year + {'last':-1,'previous':-1,'this':0,'current':0,'next':1,'following':1}[references[0][1]]
+    elif re.search(r'\byear[ -]to[ -]date\b|\bytd\b', question):
+        year = today.year
+    else:
+        return None
+    return date(year,1,1), completed_through if year == today.year else date(year,12,31)
+
+
 def named_month_period(question: str, today: date, completed_through: date, *, reference_year: int | None = None):
     """Return a whole month/range, or None for date grammar requiring clarification.
 

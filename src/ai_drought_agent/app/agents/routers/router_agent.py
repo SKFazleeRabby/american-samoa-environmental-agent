@@ -97,9 +97,10 @@ For a local-document-only question, use research, rag_required=true,
 web_required=false, and data_required=false. A requested document, cited paper,
 handbook, source-grounded definition, or methodology explanation uses research
 unless combined with dataset calculations (then analytic with intent=HYBRID).
-visualization_required is true for visualize, dashboard, exploration requests for
-availability by year, and explicit chart requests accompanying analysis.
-It is false for observation tables and simple calculations without a chart request.
+visualization_required is true for every analytic report, visualize, dashboard, and
+exploration requests for availability by year. Numeric analysis always includes supporting
+figures using existing evidence, even when the user does not explicitly ask for a chart.
+It is false for ordinary observation tables and catalog discovery.
 methodology_required is true for drought criteria or scientific index calculations.
 Ordinary station comparisons can use established sums or means.
 decision_question is true for judgments, priorities, risks, and recommended actions.
@@ -130,7 +131,7 @@ EXAMPLES
 - "Show daily rainfall at Aasu during January 2026 as a table" -> explore, EXPLORE.
 - "Get temperature readings at NSTU for January 2026" -> explore, EXPLORE.
 - "Give me total rainfall at Aasu in January 2026" -> analytic, ANALYTICAL,
-  visualization_required=false, drought_required=false, historical_comparison_required=false.
+  visualization_required=true, drought_required=false, historical_comparison_required=false.
 - "Was Aasu rainfall below normal in January 2026?" -> analytic, ANALYTICAL,
   historical_comparison_required=true, drought_required=false.
 - "What date range does NSTU rainfall cover?" -> explore, EXPLORE.

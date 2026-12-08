@@ -19,6 +19,17 @@ test('overview period loads summary data while fresh chat sends no date context'
   }});
 });
 
+test('monthly mean pagination and CSV preserve the requested statistic',async()=>{
+  const monthly={...scope,resolution:'monthly',statistic:'mean'};
+  const bodies=[];
+  const fetchImpl=async(url,init)=>{bodies.push(JSON.parse(init.body));return url.endsWith('.csv') ? new Response('period,value\n2025-01-01,5',{headers:{'Content-Type':'text/csv'}}) : jsonResponse({rows:[],total_rows:1});};
+  await loadExplorerPage(monthly,1,8,{fetchImpl});
+  await downloadExplorerData(monthly,{fetchImpl});
+  assert.equal(bodies[0].statistic,'mean');
+  assert.equal(bodies[1].statistic,'mean');
+  assert.equal(bodies[1].resolution,'monthly');
+});
+
 test('Explorer timeouts identify the Explorer instead of blaming dashboard station count', async () => {
   const fetchImpl = (url, { signal }) => new Promise((resolve, reject) => {
     signal.addEventListener('abort', () => reject(new DOMException('Cancelled', 'AbortError')), { once: true });

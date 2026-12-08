@@ -10,6 +10,35 @@ rainfall aggregation, retries and response validation. This pipeline uses HCDP
 Mesonet directly and supports the mapped weather variables, including temperature,
 humidity and solar radiation as well as rainfall.
 
+### UH Mesonet soil moisture, humidity and solar radiation
+
+The gap worker refreshes sensor mappings at startup for these confirmed stations:
+1311 (Poloa Uh), 1312 (Aasu Uh), 1313 (Vaipito Uh), 1316 (Afono Uh), and
+1319 (Aunuu Uh). Existing databases receive the mappings without reimporting
+historical observations. Dry runs do not modify metadata.
+
+| Database variable | HCDP variable | Daily aggregation | Stored unit |
+|---|---|---|---|
+| Soil moisture | `SM_1_Avg` | Mean of available five-minute readings | % (native m³/m³ multiplied by 100) |
+| Relative humidity | `RH_1_Avg` | Mean of available five-minute readings | % |
+| Solar radiation | `SWin_1_Avg` | Mean of available five-minute readings | W/m² |
+
+`SWin_1_Avg` is solar radiation, not relative humidity. It replaces the outdated
+`Rin_1_Avg` source mapping. Missing readings remain missing and incomplete daily
+means remain labeled partial. Recorded zero is retained. Existing complete
+measurements are preserved by the gap-fill upsert.
+
+To backfill these variables over an explicit window:
+
+```powershell
+uv run python scripts/download_gap_data.py --start 2026-11-01 --end 2026-11-30 --stations "Poloa Uh" "Aasu Uh" "Vaipito Uh" "Afono Uh" "Aunuu Uh" --variables soil_moisture relative_humidity solar_radiation
+```
+
+Omit the date arguments to use each station/variable's independent forward-update
+watermark. The default worker includes all registered variables. The resumable
+pipeline seeds variables without recorded history using its bounded initial-lookback
+setting; use an explicit start date to retrieve older gaps.
+
 ## Start and load with Docker
 
 Install Docker Desktop with its Linux engine and Compose v2. From the repository

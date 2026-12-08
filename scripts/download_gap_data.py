@@ -26,6 +26,40 @@ UTC = timezone.utc
 ENDPOINT = 'https://api.hcdp.ikewai.org/mesonet/db/measurements'
 logger = logging.getLogger(__name__)
 
+# Confirmed UH Samoa Mesonet sensor series. Register at worker startup so an
+# existing database receives corrected mappings without reimporting history.
+MESONET_SENSOR_STATIONS = ('1311', '1312', '1313', '1316', '1319')
+MESONET_SENSOR_VARIABLES = {
+    'soil_moisture': ('SM_1_Avg', 'Soil Moisture', '%'),
+    'relative_humidity': ('RH_1_Avg', 'Relative Humidity', '%'),
+    'solar_radiation': ('SWin_1_Avg', 'Solar Radiation', 'W/m²'),
+}
+
+
+def register_mesonet_sensors(conn):
+    """Idempotently repair sensor sources for the five confirmed active stations.
+
+    Existing observation values and variable units are preserved. Other station
+    networks, inactive stations, and unsupported station IDs are not enabled.
+    """
+    for code, (remote, name, unit) in MESONET_SENSOR_VARIABLES.items():
+        conn.execute('''INSERT INTO variables (code,name,unit,aggregation,mesonet_code,category,network)
+            VALUES (%s,%s,%s,'mean',%s,'weather','synoptic')
+            ON CONFLICT (code) DO UPDATE SET mesonet_code=EXCLUDED.mesonet_code''',
+            (code, name, unit, remote))
+        conn.execute('''INSERT INTO sources
+            (station_id,variable_id,source,source_station_code,source_variable_code,api_endpoint,is_active)
+            SELECT s.id,v.id,'mesonet',s.external_id,%s,%s,true
+            FROM stations s CROSS JOIN variables v
+            WHERE s.status='active' AND s.category='weather' AND s.source_network='mesonet'
+              AND s.external_id=ANY(%s) AND v.code=%s
+            ON CONFLICT (station_id,variable_id,source) DO UPDATE SET
+                source_station_code=EXCLUDED.source_station_code,
+                source_variable_code=EXCLUDED.source_variable_code,
+                api_endpoint=EXCLUDED.api_endpoint,is_active=true''',
+            (remote, ENDPOINT, list(MESONET_SENSOR_STATIONS), code))
+    logger.info('Refreshed confirmed Mesonet soil moisture, humidity and solar radiation source mappings')
+
 
 class RecordLimitReached(ValueError):
     """A range must be split before its observations can be trusted."""
@@ -242,6 +276,8 @@ def legacy_main(argv=None):
                 'minimum_completeness=%.1f%% report=%s', args.start or 'day after latest usable day per series',
                 end, args.dry_run, args.max_requests or 'unlimited', minimum, args.report)
     with connect() as conn:
+        if not args.dry_run:
+            register_mesonet_sensors(conn)
         sources = [s for s in source_rows(conn, args.stations, args.variables) if s.get('source','mesonet') == 'mesonet']
         report['source_count'] = len(sources)
         logger.info('Selected %d station-variable sources; mode=%s; processing requested dates in order',

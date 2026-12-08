@@ -6,7 +6,7 @@ uses Python, Pandas, SciPy and Plotly. It never invokes an agent, MCP, Ollama,
 Jetstream, or an LLM. Live progress bars show snapshot rows read and cases saved.
 
 ```powershell
-uv run python scripts/generate_reference_answers.py --as-of 2026-11-29 --output outputs/reference-answers/reference-2026-11-29
+uv run python scripts/generate_reference_answers.py --as-of 2026-11-29 --output outputs/reference-answers/reference-new-run
 ```
 
 The output directory must be new. PostgreSQL is read in a read-only repeatable-read
@@ -17,10 +17,10 @@ The 25 visualization cases additionally save Plotly JSON, offline HTML and the
 exact plotted data as CSV under `artifacts/`. The shared `plotly.min.js` is kept
 beside the HTML files; keep that directory together when copying it.
 
-Replay the same inputs without contacting PostgreSQL:
+Replay the retained complete baseline without contacting PostgreSQL:
 
 ```powershell
-uv run python scripts/generate_reference_answers.py --as-of 2026-11-29 --snapshot outputs/reference-answers/reference-2026-11-29/snapshot --output outputs/reference-answers/reference-replay
+uv run python scripts/generate_reference_answers.py --as-of 2026-11-29 --snapshot outputs/reference-answers/reference-2026-11-29-complete/snapshot --output outputs/reference-answers/reference-replay
 ```
 
 Snapshot date and file checksums are checked on replay. `--ids 26 52 76` runs a

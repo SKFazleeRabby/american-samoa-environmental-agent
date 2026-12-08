@@ -30,15 +30,41 @@ def direct_tool_activity(name: str, phase: str = "start", call_id: str | None = 
 class ToolActivityMiddleware(AgentMiddleware):
     """Emit registered tool names without arguments, responses, or model messages."""
 
+    def before_model(self, state, runtime):
+        from langchain_core.messages import ToolMessage
+        from ai_drought_agent.app.services.chat_evidence import DATA_TOOLS
+        has_evidence = any(isinstance(message, ToolMessage) and message.name in DATA_TOOLS
+                           for message in state.get('messages', []))
+        runtime.stream_writer({'activity': 'interpret' if has_evidence else 'plan'})
+
+    async def abefore_model(self, state, runtime):
+        self.before_model(state, runtime)
+
     def wrap_tool_call(self, request, handler):
+        from ai_drought_agent.app.services.chat_evidence import capture_tool_evidence
         if request.tool is not None:
-            request.runtime.stream_writer({"activity": "tool", "tool": request.tool.name})
-        return handler(request)
+            request.runtime.stream_writer({"activity": "tool", "tool": request.tool.name, 'phase': 'start'})
+        try:
+            result = handler(request)
+            if request.tool is not None:
+                capture_tool_evidence(request.tool.name, request.tool_call.get('args', {}), result, request.tool_call.get('id'))
+            return result
+        finally:
+            if request.tool is not None:
+                request.runtime.stream_writer({"activity": "tool", "tool": request.tool.name, 'phase': 'end'})
 
     async def awrap_tool_call(self, request, handler):
+        from ai_drought_agent.app.services.chat_evidence import capture_tool_evidence
         if request.tool is not None:
-            request.runtime.stream_writer({"activity": "tool", "tool": request.tool.name})
-        return await handler(request)
+            request.runtime.stream_writer({"activity": "tool", "tool": request.tool.name, 'phase': 'start'})
+        try:
+            result = await handler(request)
+            if request.tool is not None:
+                capture_tool_evidence(request.tool.name, request.tool_call.get('args', {}), result, request.tool_call.get('id'))
+            return result
+        finally:
+            if request.tool is not None:
+                request.runtime.stream_writer({"activity": "tool", "tool": request.tool.name, 'phase': 'end'})
 
 
 def stream_graph_activity(graph, inputs: dict, config: dict) -> Iterator[ActivityEvent]:

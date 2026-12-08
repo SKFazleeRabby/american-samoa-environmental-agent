@@ -104,7 +104,7 @@ class ExplorerService:
                                   "observed_days": int(value is not None), "expected_days": 1})
         return daily, stations, variables
 
-    def aggregate_records(self, records, resolution):
+    def aggregate_records(self, records, resolution, statistic="metadata"):
         if resolution == "daily":
             return sorted(records, key=lambda r: (r["period"], r["station_code"], r["variable_code"]))
         grouped = defaultdict(list)
@@ -115,8 +115,9 @@ class ExplorerService:
         result = []
         for (period, _, _), group in grouped.items():
             values = [r["value"] for r in group if r["value"] is not None]
+            method = group[0]['aggregation'] if statistic == 'metadata' else statistic
             row = {**group[0], "period": max(period, min(r["period"] for r in group)),
-                   "end_date": max(r["end_date"] for r in group), "value": calculate(values, group[0]["aggregation"]),
+                   "end_date": max(r["end_date"] for r in group), "value": calculate(values, method), "aggregation":method,
                    "observed_days": len(values), "expected_days": len(group),
                    "completeness_pct": mean(r['completeness_pct'] for r in group) if all(r.get('completeness_pct') is not None for r in group) else None,
                    "status": "missing" if not values else "partial" if len(values) != len(group) or any(r['status']=='partial' for r in group) else "observed"}
@@ -181,19 +182,24 @@ class ExplorerService:
                             "Accumulations require stored daily totals. No missing values are filled with zero."]}
 
     def report(self, scope: ExplorerScope, planner="catalog_parser"):
-        # Exploration is daily; download aggregation is an independent choice.
-        scope = scope.model_copy(update={"resolution": "daily"})
-        records, stations, variables = self.records(scope)
-        records = self.aggregate_records(records, "daily")
-        statistics = self.statistics(records, variables, stations, scope.statistic)
-        valid = sum(r["value"] is not None for r in records)
-        missing = len(records) - valid
+        daily, stations, variables = self.records(scope)
+        records = self.aggregate_records(daily, scope.resolution, scope.statistic)
+        statistics = self.statistics(daily, variables, stations, scope.statistic)
+        valid = sum(r["value"] is not None for r in daily)
+        missing = len(daily) - valid
         lookup = {(r["period"], r["station_code"], r["variable_code"]): r["value"] for r in records}
         first, second = variables[0], variables[1] if len(variables) > 1 else None
         points = [{"date": r["period"], "station_code": r["station_code"], "station_name": r["station_name"],
-                   "value": r["value"], "second_value": lookup.get((r["period"], r["station_code"], second.code)) if second else None}
-                  for r in records if r["variable_code"] == first.code]
+                   "variable_code": r['variable_code'],
+                   "value": r["value"], "second_value": lookup.get((r["period"], r["station_code"], second.code)) if second and r['variable_code'] == first.code else None}
+                  for r in records]
         summary = f"{valid:,} recorded observations across {len(stations)} selected stations and {len(variables)} variables from {scope.start_date} through {scope.end_date}. {missing:,} expected supported records are missing or conflicting."
+        if scope.resolution != 'daily':
+            summary += (f" Chart and records are grouped into {scope.resolution} periods. "
+                        + ("Each average is the arithmetic mean of recorded daily values within that period; missing days are excluded, not counted as zero. " if scope.statistic == 'mean' else "Aggregation is shown on each record. ")
+                        + "Station summaries cover the entire selected period. Partial calendar periods end at the selected date.")
+        if scope.start_date == date(today_local().year,1,1) and scope.end_date == today_local()-timedelta(days=1):
+            summary += f" This is year-to-date through {scope.end_date}; the current calendar month is incomplete."
         complete = [row for row in statistics if row["variable_code"] == first.code and row["status"] == "ok" and row["value"] is not None]
         if len(complete) > 1:
             high, low = max(complete, key=lambda r: r["value"]), min(complete, key=lambda r: r["value"])
@@ -205,13 +211,16 @@ class ExplorerService:
                     "Station totals and statistics use observed values; partial coverage is explicitly labeled. Missing measurements remain unavailable.",
                     "Rainfall totals describe each station. The explorer does not label a sum across stations as island-average rainfall.",
                     "Line and bar charts preserve station identity and missing days. Scatterplots pair variables on the same station and local day; a relationship is not a causal claim.",
-                    "Exports include every matching supported record, including missing-value rows, independently of table pagination.",
+                    "Tables and exports include only rows with a recorded value, independently of table pagination. Entirely missing rows are omitted; measured zero and partial readings are retained. Coverage still counts missing days, and charts preserve gaps.",
                     "Daily sensor statistics can use partial fine-cadence samples; day availability does not certify complete intraday coverage.",
                     "Completeness is the stored sampling percentage. Partial rainfall is observed accumulation only, not an estimated full-day total; strict drought calculations exclude partial daily summaries.",
                     "Airport NOAA rainfall uses the maximum reported 24-hour accumulation assigned to its Samoa report date, following the supplied acquisition method.",
                     "Airport relative humidity is derived from METAR temperature/dew point; daily sensor means weight each reporting hour equally. GML SMO uses 2-metre temperature and hourly UTC measurements aggregated to Samoa days. Neither source supplies soil moisture."],
-                "data": self.page(records), "chart_data": points, "stations": stations, "variables": variables}
+                "data": self.page([row for row in records if row['value'] is not None]),
+                "chart_data": points, "stations": stations, "variables": variables}
 
     def export_records(self, selection):
         rows, _, _ = self.records(selection)
-        return self.aggregate_records(rows, selection.resolution)
+        # Aggregate before omitting unavailable rows so partial-period coverage
+        # retains the full requested calendar denominator.
+        return [row for row in self.aggregate_records(rows, selection.resolution, selection.statistic) if row['value'] is not None]

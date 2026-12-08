@@ -2,7 +2,26 @@ from datetime import date
 
 import pytest
 
-from ai_drought_agent.app.services.explorer_dates import named_month_period
+from ai_drought_agent.app.services.explorer_dates import named_month_period, calendar_year_period
+
+
+@pytest.mark.parametrize('text,start,end',[
+    ('monthly average rainfall in afono in 2026','2026-01-01','2026-12-06'),
+    ('rainfall this year','2026-01-01','2026-12-06'),
+    ('rainfall year to date','2026-01-01','2026-12-06'),
+    ('rainfall ytd','2026-01-01','2026-12-06'),
+    ('monthly totals last year','2025-01-01','2025-12-31'),
+    ('rainfall during 2024','2024-01-01','2024-12-31'),
+    ('rainfall next year','2027-01-01','2027-12-31'),
+])
+def test_calendar_years_are_bounded_only_when_current(text,start,end):
+    assert calendar_year_period(text,date(2026,12,7),date(2026,12,6)) == (date.fromisoformat(start),date.fromisoformat(end))
+
+
+@pytest.mark.parametrize('text',['january 2026','since june 2026','first quarter 2026',
+    '2025 to 2026','from 2026-01-01 to 2026-12-31','last 30 days in 2026'])
+def test_year_parser_does_not_overwrite_more_specific_dates(text):
+    assert calendar_year_period(text,date(2026,12,7),date(2026,12,6)) is None
 
 
 @pytest.mark.parametrize("text,start,end", [

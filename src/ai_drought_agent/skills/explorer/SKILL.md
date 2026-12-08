@@ -22,6 +22,10 @@ For "Do you have hourly data or just daily data?" and other sampling-frequency q
 
 # Observation inspection
 
+Preserve every explicitly requested variable, up to the selection limit of ten. A request for rainfall, temperature, and humidity is a multi-variable observation selection, not permission to keep only the first variable. Retain the requested variable order, units, and per-variable coverage. An "add/include/also" follow-up extends the previous variable selection; an explicit replacement selects the newly named variables. Scatterplots require exactly two variables; otherwise offer separate variable charts without mixing incompatible units.
+
+Do not generate observation-table or export rows whose measurement values are all missing. Return recorded measurements, including measured zero and explicitly labeled partial readings. When multiple variables are displayed in one row, retain that row if any selected variable has a recorded value. Report missing-day counts and coverage separately; never present an expected calendar placeholder as a stored observation. Preserve gaps in charts and full calendar denominators in coverage calculations. This rule applies to observation records, not explicitly requested availability grids or zero-count years.
+
 Observation requests use the application's required plan/query/validate/render
 path inside ExploreAgent. A final answer cannot substitute for executing the
 validated selection. Preserve its explicit ok/empty/invalid_selection/

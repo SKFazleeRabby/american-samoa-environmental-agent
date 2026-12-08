@@ -138,6 +138,8 @@ class VisualizationAgent:
             direct_tool_activity(name, "error", call_id)
             raise
         direct_tool_activity(name, "end", call_id)
+        from ai_drought_agent.app.services.chat_evidence import capture_tool_evidence
+        capture_tool_evidence(name, arguments, result, call_id)
         return result
 
     async def ainvoke(self, question: str, history: list[BaseMessage] | None = None) -> VisualizationAnswer:

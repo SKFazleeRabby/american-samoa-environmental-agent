@@ -2,7 +2,8 @@ import { request } from './api.js';
 
 export function exportSelection(scope) {
   const { start_date, end_date, station_codes, variable_codes, resolution = 'daily' } = scope;
-  return { start_date, end_date, station_codes, variable_codes, resolution };
+  return { start_date, end_date, station_codes, variable_codes, resolution,
+    ...(scope.statistic ? {statistic:scope.statistic} : {}) };
 }
 
 const post = (path, body, options) => request(`/api/v1/explorer/${path}`, { ...options, method: 'POST', body });

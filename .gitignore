@@ -5,6 +5,10 @@ build/
 dist/
 wheels/
 *.egg-info
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.tmp/
 
 # Virtual environments
 .venv
@@ -19,6 +23,11 @@ outputs/system-tests/
 outputs/ingestion/
 outputs/reference-answers/
 outputs/diagnostics/
+outputs/rollback/
+outputs/visualization-verification*/
+outputs/*.html
+outputs/article/qa/
+outputs/article/
 
 # Downloaded corpus contents stay local; track the reference inventory separately.
 knowledge_base/referenced_papers/*.pdf

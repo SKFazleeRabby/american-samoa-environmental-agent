@@ -83,7 +83,7 @@ class VisualizationService:
             return figures
 
         # A report with measured numeric values still gets a figure if its chart request is invalid.
-        for table in (draft.detail_table, draft.summary_table):
+        for table in (draft.summary_table, draft.detail_table):
             for y_index, label in enumerate(table.columns):
                 if not any(type(row[y_index]) in (int, float) for row in table.rows):
                     continue
